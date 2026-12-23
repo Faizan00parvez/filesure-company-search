@@ -1,0 +1,38 @@
+===== 1 · User =====
+
+Act as the implementation sub-agent for this task.
+
+Update `C:\Users\Faizan Parvez\Desktop\Projects\Self\filesure-company-search\README.md` so it accurately reflects the V2 Live Registry Workbench architecture, components, and features, then run final verification checks.
+Stay strictly scoped to `README.md` and read-only verification commands. Do not edit source code, do not spawn subagents, and do not commit or push.
+
+1. List `src/components/` first so the Project Structure section in `README.md` lists the exact real component filenames and 1-line roles (`Header.tsx`, `SearchControls.tsx`, `StatusDistributionBar.tsx`, `ResultsToolbar.tsx`, `CompanyCard.tsx`, `CompanyInspector.tsx`, `CompanyDrawer.tsx`, `CompareBar.tsx`, `EmptyState.tsx`, `HighlightText.tsx`, `StatusPill.tsx`, `CopyButton.tsx`, `Dialog.tsx`).
+2. Update `README.md` cleanly (concise engineering prose, no marketing fluff, no emojis, no AI attribution):
+   - Document the V2 Live Registry Workbench features: high-contrast split-tone command band, live animated status distribution bar (`motion/react` with `reducedMotion="user"`), live desktop split-pane Master-Detail inspector with keyboard `↑`/`↓`/`Enter`/`Esc`/`/` navigation (collapsing cleanly to a responsive bottom sheet on mobile), interactive 6-segment CIN Anatomy Explorer, Paid-up Capital rank & Incorporation timeline meters, side-by-side near-twin diff modal, and real `performance.now()` search timing readout.
+   - Keep the Search Engine Architecture (11 ordered tiers, 39 Vitest tests), Local Development, CI workflow (`.github/workflows/ci.yml`), and Static Deployment sections crisp and accurate.
+3. Run inside `C:\Users\Faizan Parvez\Desktop\Projects\Self\filesure-company-search`:
+   - `npm run typecheck`
+   - `npm test`
+   - `npm run build`
+   - `git status --short` (confirm clean workspace, no stray screenshots or logs inside the repo).
+Return a brief confirmation with exact command exit results.
+
+===== 2 · Assistant =====
+
+Waiting for the verification command (`npm run typecheck`, `npm test`, `npm run build`, and `git status --short`) to finish.
+
+===== 3 · Assistant =====
+
+
+
+Updated [README.md](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/README.md) to reflect the V2 Live Registry Workbench architecture, features, and exact component tree from `src/components/`. No source files were modified, and no commits or pushes were made.
+
+### Summary of changes in [README.md](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/README.md)
+- Documented the V2 Live Registry Workbench: split-tone command band with `performance.now()` timing readout, animated `StatusDistributionBar` (`motion/react` with `MotionConfig reducedMotion="user"` and `useReducedMotion()` for width transitions), desktop split-pane Master-Detail inspector (`>= 1024px`) collapsing to a phone bottom sheet / tablet side drawer below `1024px`, keyboard navigation (`/` / `Escape` / `Enter` / `↑` / `↓`), interactive 6-segment CIN Anatomy Explorer (`layoutId="cin-active-ring"`), Paid-up Capital rank & Incorporation timeline meters, and side-by-side near-twin compare modal.
+- Updated `Project Structure` to list all 13 actual files in `src/components/` with 1-line roles (`Header.tsx`, `SearchControls.tsx`, `StatusDistributionBar.tsx`, `ResultsToolbar.tsx`, `CompanyCard.tsx`, `CompanyInspector.tsx`, `CompanyDrawer.tsx`, `CompareBar.tsx`, `EmptyState.tsx`, `HighlightText.tsx`, `StatusPill.tsx`, `CopyButton.tsx`, `Dialog.tsx`) and refreshed `App.tsx` description.
+- Preserved Search Engine Architecture (11 ordered tiers, 39 Vitest tests), Local Development, CI workflow (`.github/workflows/ci.yml`), and Deployment sections.
+
+### Verification results (`C:\Users\Faizan Parvez\Desktop\Projects\Self\filesure-company-search`)
+- `npm run typecheck` (`tsc --noEmit`): exit `0`
+- `npm test` (`vitest run`): exit `0` (`1 passed (1)`, `39 passed (39)`, `1.25s`)
+- `npm run build` (`vite build`): exit `0` (`2144 modules transformed`, built in `4.76s`; `dist/index.html` `1.31 kB`, `dist/assets/index-cQWGweEx.js` `449.59 kB`, `dist/assets/index-7z4jbqhi.css` `39.26 kB`, plus `motion` chunks)
+- `git status --short`: exit `0` — clean project tree with no stray screenshots or logs (all repo files are currently untracked: `.github/`, `.gitignore`, `README.md`, `index.html`, `package-lock.json`, `package.json`, `src/`, `tsconfig.json`, `vite.config.ts`).

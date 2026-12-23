@@ -1,0 +1,186 @@
+===== 1 · User =====
+
+Act as the design sub-agent for this task.
+
+You are upgrading the UI of **FileSure Company Search** (`C:\Users\Faizan Parvez\Desktop\Projects\Self\filesure-company-search`) from a safe 5/10 plain search-list into a **9.5/10 flagship, high-contrast, interactive Live Registry Workbench** powered by `motion/react` (already installed in `package.json`).
+
+Stay strictly scoped to UI files (`index.html`, `src/index.css`, `src/App.tsx`, `src/components/*`). Do NOT modify `src/lib/*`, `src/types/*`, or `src/data/companies.csv` (all 39 Vitest tests must continue passing untouched). Do not spawn subagents or call delegate_task.
+
+Read `src/App.tsx`, `src/index.css`, `src/components/SearchControls.tsx`, `src/components/CompanyCard.tsx`, and `src/components/CompanyDrawer.tsx` first to understand the current structure and preserve every tested functional behavior (URL sync, copy buttons, compare flow, filter-conflict recovery, long-input handling, keyboard accessibility).
+
+## Why V1 Felt 5/10 — And How V2 Hits 9.5/10
+Research into legacy Indian MCA portals (ZaubaCorp, Tofler, MCA V3) shows their top flaws: flat white-on-gray lists with low contrast, zero visual feedback as you search, and forcing users to open 5 browser tabs to tell identical-name companies apart.
+Design V2 like **Stripe + Linear + Raycast meets FileSure RegTech** (referencing `C:\Users\Faizan Parvez\Desktop\Projects\Self\frontend-design-ai-skills.md` anti-slop discipline — bold intentional contrast and crisp physics, NEVER neon purple gaming slop, never slow/gimmicky motion):
+
+### 1. High-Contrast Split-Tone Visual System (`src/index.css`)
+- **Top Command Band (Midnight Ink `#0B1120` → `#111827` subtle depth + ultra-subtle `1px` architectural grid texture + crisp `1px` plum/indigo top hairline):**
+  - Gives immediate gravitas, unmistakable high contrast, and visual anchoring the instant the page loads!
+  - Crisp light ink (`#F8FAFC` / `#CBD5E1` / `#94A3B8`) inside the dark command band (all WCAG AA+ contrast!).
+  - Elevated pure-white (`#FFFFFF`) floating search command bar with rich depth shadow (`shadow-xl shadow-black/25`) and vivid plum focus ring (`#A855F7` / `#8B3D9E` on dark).
+- **Light Workbench Canvas Below (`#EFF2F7` surface + `#FFFFFF` crisp elevated cards with `#D5DCE6` borders + deep `#0F172A` ink):**
+  - High contrast between the dark Command Band and the crisp light Data Workbench makes dense legal text, CINs, and ₹ capital effortless to read while looking unmistakably modern and deliberate.
+- **Vibrant, Accessible Semantic Palette:**
+  - Brand Plum: `#7E2E96` (light surfaces), `#C084FC` / `#A855F7` (accents on dark header), deep hover `#612075`.
+  - Status accents (consistent across both dark bar segments and light pills):
+    - `Active`: Emerald (`#10B981` bar / `#047857` text on `#ECFDF5`)
+    - `Amalgamated`: Blue (`#3B82F6` bar / `#1D4ED8` text on `#EFF6FF`)
+    - `Under Liquidation`: Amber (`#F59E0B` bar / `#B45309` text on `#FFFBEB`)
+    - `Strike Off`: Rose (`#F43F5E` bar / `#BE123C` text on `#FFF1F2`)
+
+### 2. Interactive Command Band (`Header.tsx` + `SearchControls.tsx`)
+- **Seamless integrated dark header + command zone** (no jarring double borders):
+  - Top row: Crisp FileSure `F` mark + `FileSure` + `MCA Registry Workbench` badge on left; live dataset & search speed readout on right (`600 companies` + when searching, live `performance.now()` timing badge like `0.4 ms` in monospace — a clean authentic engineering touch!).
+  - Compact authoritative headline (`Find any Indian company — even from a typo or old name`) + **Floating White Command Search Bar**:
+    - Live **Query Mode Pill** inside the right side of the search input (animated via `AnimatePresence`) dynamically reflecting what the engine matched/detected: `CIN` (when CIN match), `Former Name` (when top match is `old_name`), `Fuzzy` (when top match is fuzzy), or `/` shortcut keycap when empty!
+    - Keyboard hints bar on desktop: `/` focus · `↑ ↓` browse · `Enter` inspect · `Esc` clear.
+  - **4 Tactile Interactive Scenario Chips** when query is empty (styled crisply on the dark canvas with hover glow/border lift — each chip has the query + a 2-word subtitle!):
+    - `Manthan Logistics` · `5 identical twins`
+    - `Everline Foods Pvt Ltd` · `Former name`
+    - `Vasundhara Steels` · `Spelling typo`
+    - `U16488TG1997PTC100685` · `CIN lookup`
+  - **Live Animated Status Distribution Bar** (inside the dark command band, right above the workbench transition!):
+    - A sleek `h-2.5` segmented horizontal bar using `motion.button` / `motion.div` with spring width transitions (`transition={{ type: 'spring', stiffness: 320, damping: 32 }}`) displaying the exact live proportion of `Active`, `Amalgamated`, `Under Liquidation`, and `Strike Off` in the current result set!
+    - Interactive legend pills directly beneath/alongside it: each pill shows colored status dot + label + animated count + percentage, with a **`layoutId` / crisp active border** — clicking a segment OR pill toggles that status filter! Zero-count pills dim cleanly.
+    - On the light workbench toolbar right below: **State multi-select dropdown** (with subtle proportional background bar inside each state row showing relative volume!), **Sort selector**, and **Active filter chips** with `Clear all`.
+
+### 3. Live Split-Pane Master-Detail Workbench on Desktop (`lg:` ≥ 1024px) + Spring Sheet on Mobile!
+- This is the #1 upgrade that transforms the page from a "generic search list" into a **real investigative workbench**:
+  - **Desktop (`lg:grid lg:grid-cols-[minmax(0,1.25fr)_minmax(22rem,0.95fr)] lg:items-start lg:gap-6` inside `max-w-7xl`):**
+    - **Left Column (Results Stream):**
+      - Auto-highlights the **active inspected company** (defaults to `matches[0]` whenever results exist, updates on click OR **`↑` / `↓` keyboard arrows**!).
+      - Active card gets a crisp `border-plum` + subtle `3px` left plum indicator bar (`layoutId="active-card-rail"`) + elevated shadow so your eye always tracks which company is loaded in the live inspector.
+      - Cards remain ultra-scannable (Name + Status pill + provenance/fuzzy badges + CIN with copy + State/Entity + Incorporated + Paid-up Capital + Compare checkbox).
+      - Preserve our proven mobile card layout fix (`col-span-2 max-[359px]:col-span-1 sm:col-span-1` for CIN & State on `<640px` so `360px` & `390px` phones NEVER crowd `Uttar Pradesh` + `Private`!).
+    - **Right Column (`sticky top-5`, `CompanyInspector.tsx`):**
+      - Always visible on desktop (`hidden lg:block`) whenever there is at least 1 result! Smoothly transitions (`AnimatePresence mode="wait"`, crisp 160ms spring) when you click or arrow-key down through near-twins!
+      - Contains:
+        1. **Company Header:** Full name, Status pill, Entity type (`Private Limited · PTC`), 1-click `Copy CIN` + `Copy summary` + `Add to Compare` button.
+        2. **Interactive 6-Segment CIN Anatomy Explorer:** Click OR hover any of the 6 monospace tiles (`U` | `16488` | `TG` | `1997` | `PTC` | `100685`) to slide a crisp `motion.div layoutId="cin-active-ring"` highlight onto that tile and reveal a 1-line plain-English explanation box right underneath (e.g., `TG — State code: Registered under Registrar of Companies, Telangana`, `PTC — Private Company limited by shares`, `100685 — Unique 6-digit RoC registration serial`)!
+        3. **Visual Financial & Age Context Bars:**
+           - **Paid-up Capital bar:** Shows `₹4.29 Cr` (`₹4,29,00,000`) + a sleek animated `motion.div` fill bar showing where it ranks against the dataset max (`₹4.99 Cr`).
+           - **Incorporation Timeline bar:** Shows `23 Oct 1997 (29 yrs)` + an animated marker dot positioned along the `1985 — 2024` timeline!
+        4. **Former Name Provenance Card** (if `old_name` exists — warm amber card showing `Previously registered as ...`).
+        5. **Near-Twin Siblings (`Similar names (N)`):** Click any sibling to instantly inspect it in the pane, or click `Compare` to open the side-by-side diff modal!
+  - **Mobile & Tablet (`< 1024px`):**
+    - Single-column full-width card stream. Tapping any card opens the exact same rich `CompanyInspector` content inside the responsive bottom sheet drawer (`CompanyDrawer.tsx`) with smooth spring entrance!
+
+### 4. Motion Discipline (`motion/react` + `<MotionConfig reducedMotion="user">`)
+- Wrap `<App />` in `<MotionConfig reducedMotion="user">`.
+- Keep all springs fast and snappy (`stiffness: 360–420, damping: 30–34`, durations `0.15s–0.24s`) — ZERO sluggish animations, ZERO layout jank!
+- Use `motion` purposefully on:
+  - Animated Status Distribution Bar segments
+  - Active card left rail (`layoutId` on desktop)
+  - Live Inspector company crossfade (`AnimatePresence`)
+  - Interactive CIN Segment Explorer active highlight (`layoutId`)
+  - Animated Capital & Timeline context meters
+  - Floating Compare Bar spring pop-in/out (`AnimatePresence`) & State Popover spring reveal
+
+### 5. Clean, Readable Code for a DevOps Engineer
+- Keep component responsibilities flat and obvious (`Header`, `SearchControls`, `StatusDistributionBar`, `CompanyCard`, `CompanyInspector`, `CompanyDrawer`, `CompareBar`, `EmptyState`, `HighlightText`, `StatusPill`, `CopyButton`, `Dialog`).
+- Add clean 1-line comments explaining the non-obvious pieces (like `↑/↓` keyboard sync and `MotionConfig reducedMotion="user"`).
+
+## Verification Required Before Finishing
+1. Run `npm run typecheck`, `npm test` (all 39 tests must pass!), and `npm run build` — all 3 must exit 0.
+2. Visually inspect your own built UI in headless Chrome (`vite preview`, then stop preview server cleanly!) at **`1440x900` desktop** AND **`390x844` + `360x780` mobile**, verifying:
+   - 0 console errors, 0 horizontal overflow on all widths, 0 accessibility issues.
+   - Capture desktop (`1440x900`) and mobile (`390x844`) PNG screenshots into `C:\Users\Faizan Parvez\.t3\userdata\providers\antigravity\7be9b928ae8cba283f02640839db79b9ad29c4740201527659e873129d9e1991\antigravity-acp\brain\d6eda516-1173-40ff-914f-2ef4fa16b97f\scratch\` (NOT inside the git repo!) so we can inspect them visually.
+3. Return a concise summary + paths to the captured screenshots.
+
+===== 2 · Assistant =====
+
+I'll read the current UI code and the design guide first, then rebuild the UI layer.
+
+===== 3 · Assistant =====
+
+The engine and types are clear. Before writing copy like "5 identical twins", I'm checking those claims against the data, along with library versions.
+
+===== 4 · Assistant =====
+
+All the scenario claims hold: five companies share the exact Manthan name, and Everline matches through a former name. Next I'm writing the visual system and the command band.
+
+===== 5 · Assistant =====
+
+The command band is written. Next are the inspector, cards, drawer, compare bar and app wiring.
+
+===== 6 · Assistant =====
+
+The only type error is an unused import. I'll fix that, tidy the compare bar markup and timeline labels, then run all three checks.
+
+===== 7 · Assistant =====
+
+All three checks pass. Now I'll look at the built UI in headless Chrome.
+
+===== 8 · Assistant =====
+
+Axe found a real list-markup error in my meters. I'll look at the screenshots, then fix everything together.
+
+===== 9 · Assistant =====
+
+The workbench already reads clearly, and I'm fixing a short list of issues: list markup axe flagged, a light strip at the dark band's right edge, slightly low status pills, a sliver at the end of the status bar, and spare space in the search-state row.
+
+===== 10 · Assistant =====
+
+Every desktop behaviour check passed. Two of the single-line edits (scrollbar strip, pill alignment) didn't apply because of a PowerShell quirk, so I'll apply those directly.
+
+===== 11 · Assistant =====
+
+Axe now reports zero violations everywhere. I'll finish the two rejected edits and look at the other screenshots.
+
+===== 12 · Assistant =====
+
+Both edits went in; only the search-state centring failed, and layouts hold at every width. Next I'll fix the dark mobile sheet header, make the compare button fill its row, fit the 1024px headline on one line, and tighten band padding.
+
+===== 13 · Assistant =====
+
+All three checks still pass, and the engine, types and data files are byte-identical to the start. Next are the final screenshots, the drawer, compare and reduced-motion checks, and a short clip.
+
+===== 14 · Assistant =====
+
+The inspector was scrolling sideways by about 150px because of the timeline marker's sliding layer, though the page itself had no overflow. I'm clipping that layer at the source and rechecking.
+
+===== 15 · Assistant =====
+
+The checks and build passed, but the browser step hung right after launching. I'll restart the preview and rerun just that part with a fresh session, in smaller steps.
+
+===== 16 · Assistant =====
+
+The hang is a shell issue, not the app: piping the command that launches the browser never closes. I'll launch it unpiped and rerun the overflow check.
+
+===== 17 · Assistant =====
+
+The full flow works on video, and the pane overflow is gone at every width. I'll stop the preview server and confirm the final state.
+
+===== 18 · Assistant =====
+
+The V2 workbench is built and working: dark command band, live status bar, split-pane inspector on desktop, and the same inspector in a sheet on mobile. Typecheck, all 39 tests and the build exit 0. `src/lib`, `src/types` and `companies.csv` are unchanged (file hashes match).
+
+<video src="C:\Users\Faizan Parvez\.factory\temp\capture\filesure-v2\workbench.mp4" label="Search, arrow-key browsing, CIN explorer, status filter and compare"></video>
+
+![Desktop search at 1440x900 with the second twin inspected](C:\Users\Faizan Parvez\.t3\userdata\providers\antigravity\7be9b928ae8cba283f02640839db79b9ad29c4740201527659e873129d9e1991\antigravity-acp\brain\d6eda516-1173-40ff-914f-2ef4fa16b97f\scratch\v2-desktop-1440-search.png)
+
+![Mobile browse view at 390x844](C:\Users\Faizan Parvez\.t3\userdata\providers\antigravity\7be9b928ae8cba283f02640839db79b9ad29c4740201527659e873129d9e1991\antigravity-acp\brain\d6eda516-1173-40ff-914f-2ef4fa16b97f\scratch\v2-mobile-390-browse.png)
+
+## Checked in headless Chrome
+- **Layout:** there is no horizontal overflow at 360, 390, 768, 1024 or 1440px. I also fixed sideways scrolling inside the inspector, caused by the timeline marker.
+- **Accessibility:** axe found 0 violations. It couldn't score text contrast over the dark gradient, so that part is only checked by eye.
+- **Errors:** there were no page or console errors.
+- **Behaviour:** these all work:
+  - all four scenario chips' searches
+  - `↑`/`↓`, `Enter` and `Esc`
+  - URL updates
+  - filter-conflict recovery
+  - 1,000-character input and pasted CINs
+  - compare from both the pane and the drawer
+- **Not tested:** I didn't click the copy buttons (only a comment changed there) or try a real phone.
+
+## Worth knowing
+- **Search timing:** the badge showed about 6–13 ms here, not the `0.4 ms` in your example. It is the real measurement.
+- **Additions to the brief:** plain name matches get a `Name` pill. A short line under the search box explains each match.
+- **New file:** the state filter, sort and filter chips now live in `ResultsToolbar.tsx`.
+- **README is out of date:** it was out of scope, so its project structure and drawer description still describe V1.
+- **Git and server:** nothing is committed, and the preview server is stopped.
+
+## Screenshots
+All are in `C:\Users\Faizan Parvez\.t3\userdata\providers\antigravity\7be9b928ae8cba283f02640839db79b9ad29c4740201527659e873129d9e1991\antigravity-acp\brain\d6eda516-1173-40ff-914f-2ef4fa16b97f\scratch\`:
+- **Desktop:** `v2-desktop-1440-browse.png`, `v2-desktop-1440-search.png`, `v2-desktop-1440-compare.png`, `v2-desktop-1024-states.png`. The compare and 1024px shots predate the last small spacing tweaks.
+- **Mobile and tablet:** `v2-mobile-{390,360,768}-{browse,search,drawer}.png`

@@ -1,0 +1,166 @@
+===== 1 · User =====
+
+Act as the design sub-agent for this task.
+
+You are crafting the flagship, production-grade UI for **FileSure Company Search** (`C:\Users\Faizan Parvez\Desktop\Projects\Self\filesure-company-search`).
+Stay strictly scoped to UI files (`index.html`, `src/index.css`, `src/App.tsx`, and `src/components/*`). Do NOT modify `src/lib/*`, `src/types/*`, or `src/data/companies.csv` (all 33 Vitest tests already pass on them). Do not spawn subagents or call delegate_task.
+
+Read `src/types/company.ts`, `src/lib/format.ts`, and `src/lib/csv.ts` (and the exported `searchCompanies` / `getNearTwins` signatures in `src/lib/search.ts`) first so all imports match 100%.
+
+## Design Direction (Anti-AI-Slop — Authentic `filesure.in` Indian RegTech Craft)
+Reference principles from `C:\Users\Faizan Parvez\Desktop\Projects\Self\frontend-design-ai-skills.md` (restrained editorial clarity, crisp hierarchy, zero generic AI-slop templates).
+- **Audience:** Indian Chartered Accountants (CAs), corporate lawyers, and business owners looking up MCA company master data. Design as if shipping to `filesure.in` tomorrow.
+- **Strictly AVOID:** Dark mode, purple neon glows, giant marketing hero banners pushing the search bar down, gradient text, decorative floating blobs, cluttered stat dashboards, or emojis in UI chrome.
+- **Visual System:**
+  - Light, calm, paper-crisp canvas (`#F7F8FA`) with pure white (`#FFFFFF`) structured cards/surfaces and subtle `1px solid #E2E8F0` / `#E5E7EB` hairline borders.
+  - Fonts in `index.html`: **Plus Jakarta Sans** (weights 400, 500, 600, 700) for UI + **JetBrains Mono** (weights 400, 500, 600) for 21-char CINs & numeric codes. Use `tabular-nums` on every CIN, date, count, and ₹ capital amount.
+  - Primary Ink `#0F172A`, Secondary `#475569`, Muted `#64748B`.
+  - Brand Accent: Refined FileSure Plum (`#7E2E96`, hover `#6A247F`, soft tint `#FAF5FC`, border `#E9D5F3`) — used purposefully for active focus rings, primary actions, active filter indicators, and subtle match highlights.
+  - Semantic MCA Status Pills (high-contrast WCAG AA, small status dot + crisp label):
+    - `Active`: emerald (`#047857` text, `#ECFDF5` bg, `#A7F3D0` border)
+    - `Amalgamated`: steel blue (`#1D4ED8` text, `#EFF6FF` bg, `#BFDBFE` border)
+    - `Under Liquidation`: amber (`#B45309` text, `#FFFBEB` bg, `#FDE68A` border)
+    - `Strike Off`: muted rose (`#BE123C` text, `#FFF1F2` bg, `#FECDD3` border)
+  - Subtle micro-interactions only (clean 150ms transitions, clear `:focus-visible` outlines, smooth drawer entry).
+
+## Code Readability Requirement
+The candidate is a DevOps & Cloud Engineer who must walk through the code cleanly in a 10-minute video and edit it live in a 30-minute interview. Keep the component tree flat, idiomatic, and clean (~6 focused files in `src/components/`), with zero unnecessary abstractions.
+
+## Exact Features & Components to Build
+1. **`index.html` & `src/index.css`**:
+   - Proper `<title>Company Search — FileSure MCA Registry</title>`, meta description, favicon SVG (crisp plum/slate F monogram), Google Fonts (`Plus Jakarta Sans` + `JetBrains Mono`).
+   - Clean Tailwind v4 theme tokens (`--font-sans`, `--font-mono`), `tabular-nums` utility, subtle custom scrollbar & highlight `<mark>` styling.
+
+2. **`src/components/Header.tsx`**:
+   - Clean, compact sticky header (`h-14`) with crisp SVG FileSure brand mark + `FileSure` wordmark + vertical divider + `Company Search` subtitle.
+   - Right side: quiet `MCA Registry · 600 Companies` badge (condensed cleanly on mobile) + subtle keyboard hint (`/` to search on desktop).
+
+3. **`src/components/SearchControls.tsx`**:
+   - Search-first layout: compact heading (`Search Indian Companies`, 1 concise subtitle line about searching by name, former name, or CIN — even with spelling mistakes), immediately followed by a prominent, tactile search input (`h-12` / `h-14` feel, crisp border, plum focus ring, search icon, clear `×` button, `/` shortcut badge on desktop, live character count warning if > 140 chars).
+   - **Empty-query sample chips** (shown cleanly right under the input when `query.trim() === ''`): 4 clickable realistic chips that showcase every judged capability without instructions:
+     - `Manthan Logistics` (near-twins)
+     - `Everline Foods Pvt Ltd` (former name)
+     - `Vasundhara Steels` (typo tolerance)
+     - `U16488TG1997PTC100685` (CIN lookup)
+   - **Filter & Sort bar** (clean on both desktop and 390px mobile):
+     - **Status filter pills** (`Active`, `Amalgamated`, `Under Liquidation`, `Strike Off`) displaying live self-excluding facet counts from `response.statusFacets` (multi-select toggle; horizontally scrollable on mobile with no awkward wrapping!).
+     - **State multi-select dropdown** (accessible button showing `All states` or `2 states`, opening a crisp popover with all 10 states + live self-excluding counts from `response.stateFacets` + `Clear` action; closes on Escape/outside click).
+     - **Sort `<select>`**: `Best match` (auto-selected when searching), `Name A–Z`, `Newest incorporated`, `Oldest incorporated`, `Highest capital`.
+     - **Active filter chips strip** (when any state/status is selected) with individual `×` dismiss buttons and `Clear all`.
+   - **QueryNotice banner** (when `response.notice` is non-null):
+     - `long_query_cin_extracted`: calm indigo/plum banner showing extracted CIN + 1-click `Use CIN only` button.
+     - `long_query_truncated`: warm amber banner explaining the input exceeded 140 chars and was trimmed for search, with 1-click `Use first 4 words` and `Clear` buttons. Ensure very long input NEVER overflows or stretches the search bar or banners (`min-w-0`, `break-words`).
+
+4. **`src/components/HighlightText.tsx`**:
+   - Small clean helper (~50 lines) that highlights matched tokens (`match.matchedTokens`) inside company `name`, `old_name`, or `company_number` with a crisp, subtle plum/amber `<mark>` tint (never jarring neon yellow!). Also handles prefix & fuzzy token highlighting cleanly (e.g., if `matchedTokens` includes `'vasundhra'`, highlights `'Vasundhra'` in the rendered text).
+
+5. **`src/components/CompanyCard.tsx`**:
+   - Clean, scannable registry card designed to separate **near-twins** in <1 second on both laptop and phone:
+     - Top row: Company Name (with `HighlightText` when `matchedField === 'name'`), Status pill (`Active` etc.) on right.
+     - Provenance / Match clarity row (when relevant):
+       - If `matchedField === 'old_name'`: unmistakable soft-amber pill badge `Matched former name` + `Formerly: <HighlightText old_name>`.
+       - Else if `company.old_name` is non-empty: quiet secondary line `Formerly <old_name>` (vital for distinguishing identical-name twins!).
+       - If `match.isFuzzy`: subtle neutral-plum tag `Closest match` + (if `match.correctionHint`, `· matched "${match.correctionHint}"`).
+       - If `matchedField === 'cin'`: subtle `CIN match` tag.
+     - **4-field MCA Identity Strip** (4 columns on `sm:`/`md:` desktop, crisp 2×2 grid on 390px mobile, zero horizontal overflow):
+       1. `CIN`: `company.company_number` in `font-mono tabular-nums` + 1-click Copy button (with `e.stopPropagation()` and 1.8s green checkmark feedback!). Highlighted when `matchedField === 'cin'`.
+       2. `State (RoC)`: `company.state` + quiet `Private` / `Public` entity pill.
+       3. `Incorporated`: `formatDate(company.incorporated)` + subtle `(${age} yrs)`.
+       4. `Paid-up Capital`: `formatInrCompact(company.paid_up_capital_inr)` with `title={formatInrExact(...)}`.
+     - Subtle card footer/action controls: `Compare` checkbox/toggle pill (with `e.stopPropagation()`, disabled if 3 already selected and this isn't selected) + `View master data →` affordance. Clicking the card opens `CompanyDrawer`.
+
+6. **`src/components/CompanyDrawer.tsx`**:
+   - Clean slide-over panel (right drawer on desktop `max-w-lg`, responsive sheet on mobile, Escape + backdrop close, `role="dialog"`, `aria-modal="true"`).
+   - Displays:
+     - Company Name, Status badge, Entity Type (`Private Limited · PTC` or `Public Limited · PLC`), 1-click `Copy CIN` and `Copy Summary` (copies a neat CA-ready plain-text summary block!).
+     - **21-Character CIN Anatomy Visualizer** powered by `parseCin(company.company_number)`: 6 crisp monospace tiles decoding `Listing (U · Unlisted)`, `NIC (16488)`, `State (TG)`, `Year (1997)`, `Type (PTC)`, `Reg No. (100685)`.
+     - Full Master Data rows: Registered State / RoC, Incorporation Date + Age, Paid-up Capital (both compact & exact INR `₹4,29,00,000`), Former Name (if present).
+     - **Similar / Near-Twin Companies** powered by `getNearTwins(company, allCompanies)`: if twins exist, show a clean list of sibling companies with their Status, State, Incorporation Year, Capital, and CIN — clicking one jumps straight to that twin, plus a button to `Compare with current`!
+
+7. **`src/components/CompareBar.tsx`**:
+   - Only renders when `compareIds.length > 0` (zero clutter by default!).
+   - Fixed bottom floating bar showing selected companies (`1–3 of 3`), `Compare side by side` button (enabled when >= 2), and `Clear`.
+   - Clicking `Compare side by side` opens a crisp **Near-Twin Comparison Modal** with a clean table comparing all key attributes (`Status`, `CIN`, `State (RoC)`, `Entity Type`, `Incorporated`, `Paid-up Capital`, `Former Name`) — visually subtly highlighting rows where the selected companies **differ**, so a CA can tell twins apart immediately! Works cleanly on mobile (horizontal scroll inside table with sticky attribute column).
+
+8. **`src/components/EmptyState.tsx`**:
+   - Handles every zero-result scenario gracefully:
+     - **Filter conflict (`unfilteredMatchCount > 0`):** Explains clearly *"No companies match with your active filters — X matching companies exist in other states or statuses"*, shows a primary **`Clear filters & show X matches`** button, AND lists clickable quick-switch facet pills from `stateFacets`/`statusFacets` where `count > 0`!
+     - **No search matches (`unfilteredMatchCount === 0`):** Safely truncates display of very long queries (`ellipsis`), renders clickable **"Did you mean?"** chips from `response.suggestions`, lists 3 practical search tips (spelling variations, former names, or last 6 digits of CIN), and provides a **`Reset search`** button.
+     - **Punctuation-only input:** Clean prompt with clickable example queries.
+
+9. **`src/App.tsx`**:
+   - Clean, readable state management: `query`, `filters` (`states`, `statuses`), `sort`, `selectedCompany`, `compareCins` (max 3), `visibleCount` (starts at `25`, resets to `25` when query/filters/sort change, with crisp `"Show 25 more (X remaining)"` button at the bottom!).
+   - Lightweight URL query-param sync (`?q=...&states=...&statuses=...&sort=...`) via `window.history.replaceState` so links are shareable, plus `/` keyboard shortcut to focus the search bar (when not typing in an input) and `Escape` to close drawer/modal/dropdown.
+   - Results header bar showing exact count (`Showing 7 matching companies` or `Showing 25 of 600 companies`), plus the calm **near-twin disambiguation notice** whenever `query.trim() && response.exactNameGroupsInResults > 0`.
+   - Subtle, honest footer noting `Sample registry of 600 companies · Built for FileSure`.
+
+## Verification Required Before Finishing
+1. Run `npm run typecheck`, `npm test`, and `npm run build` inside `C:\Users\Faizan Parvez\Desktop\Projects\Self\filesure-company-search` — all 3 must pass with exit code 0.
+2. Return a concise summary of created/updated files and key design decisions.
+
+===== 2 · Assistant =====
+
+I'll read the data types, library contracts, and existing scaffold first so the UI matches them exactly.
+
+===== 3 · Assistant =====
+
+The contract details are settled, with one wording fix: exactNameGroupsInResults counts companies sharing a name, not groups. I'm checking the data's edge cases while I write the foundation files.
+
+===== 4 · Assistant =====
+
+The data confirms the hard case: seven "Manthan Logistics" companies, five with an identical name. The cards need to separate those by field position. Next are the main components.
+
+===== 5 · Assistant =====
+
+Typecheck, tests and build all pass. Now I'll check the real page at laptop and phone widths.
+
+===== 6 · Assistant =====
+
+The desktop layout separates the twins well and the audits pass, but locking scroll leaves an empty strip beside the drawer. I'm fixing that, then checking 390px, the edge states and interactions.
+
+===== 7 · Assistant =====
+
+The run hung because the browser's background process kept hold of a piped output handle. I'll open the browser unpiped first, then rerun.
+
+===== 8 · Assistant =====
+
+No overflow at 390px or 320px, and the interactions work; the twin-jump check failed from a duplicate variable in my script, so I'll retest that with keyboard focus return after reviewing the captures.
+
+===== 9 · Assistant =====
+
+Loading states look right; next I'm polishing the mobile header truncation, cramped 320px cards, the awkward "Showing 0 matching companies" text, and the length advice that's wrong when a CIN was already extracted.
+
+===== 10 · Assistant =====
+
+Everything passes after the polish. The "Telangana" miss was my locator, because the button text includes its count. I'll retest that button directly and record a short walkthrough.
+
+===== 11 · Assistant =====
+
+The FileSure Company Search UI is built, and all three checks exit 0: `npm run typecheck`, `npm test` (33 of 33) and `npm run build`. The dev server that just ended is the one I started for browser checks; I stopped it on purpose. I didn't touch `src/lib`, `src/types` or the CSV.
+
+<video src="C:\Users\Faizan Parvez\.factory\temp\capture\filesure-1559505596\walkthrough.mp4" label="Searching Manthan Logistics and opening a company's master data"></video>
+
+![Same-name companies at 390px](C:\Users\Faizan Parvez\.factory\temp\capture\filesure-1559505596\mobile-twins.png)
+
+## Files
+All paths are under `C:\Users\Faizan Parvez\Desktop\Projects\Self\filesure-company-search`.
+- **Updated:** `index.html`, `src/index.css`, `src/App.tsx`
+- **Components you specified:** `Header`, `SearchControls`, `HighlightText`, `CompanyCard`, `CompanyDrawer`, `CompareBar`, `EmptyState`
+- **Small shared components I added:** `StatusPill`, `CopyButton`, `Dialog`. That makes 10 component files rather than about 6, but avoids repeating the same code.
+
+## Design decisions
+- **Telling twins apart:** desktop card fields sit in fixed columns, so you can scan down state, date and capital across identical names.
+- **Dialogs:** the drawer and comparison use the browser's native `<dialog>`, which handles focus and Escape with little code to explain.
+- **Highlighting:** it reuses the search engine's `normalizeText`, so "Pvt" highlights when the match is "private".
+
+## Behaviour to know about
+- **Compare with current** replaces any existing compare selection with those two companies, then opens the comparison.
+- **Status filters with a count of 0** are disabled unless already selected.
+- **Best match** is hidden from the sort menu until something is typed, because the engine returns A–Z for an empty search.
+- **Misspelt CINs** show "Closest match" without repeating the CIN, which is already highlighted on the card.
+
+## Browser checks
+- **Layout:** there was no horizontal page overflow at 1366, 390 or 320px.
+- **Accessibility:** automated audits found 0 violations on the desktop results, drawer, comparison and filter-conflict views.
+- **Interactions:** I tested search, filters, long input, keyboard use, copy, compare, and loading and updating the URL.
+- **Not tested:** Safari, Firefox or a physical phone. Copy was tested with a stand-in clipboard, so try it once in a real browser.

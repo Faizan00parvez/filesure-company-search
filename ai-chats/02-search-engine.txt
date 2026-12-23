@@ -1,0 +1,184 @@
+===== 1 · User =====
+
+Act as the implementation sub-agent for this task.
+
+You are implementing Phase 1 (scaffold + data layer + deterministic search engine + Vitest QA suite + CI) for the FileSure Company Search take-home project.
+Stay strictly within your assigned slice. Do not spawn subagents or call delegate_task. Do not build full UI components yet (just a minimal placeholder App.tsx so `npm run build` passes — our UI specialist will craft the UI next).
+
+## Project Location & Stack
+- Create directory: `C:\Users\Faizan Parvez\Desktop\Projects\Self\filesure-company-search`
+- Stack: **Vite + React 19 + TypeScript + Tailwind CSS v4 (`@tailwindcss/vite`) + Lucide React (`lucide-react`) + Vitest (`vitest`)**.
+- Keep dependencies minimal, clean, and modern so a DevOps engineer can read and explain every file easily.
+- Copy the exact CSV file from:
+  `C:\Users\Faizan Parvez\.t3\userdata\attachments\mcp-launch-7a7be4dbf89d7baeaed8a6cb2668e80737d518cce73543fa272f5ee3ad740931-ce1d4648-4def-4f44-a8b2-0929851c9e98-csv.csv`
+  to:
+  `C:\Users\Faizan Parvez\Desktop\Projects\Self\filesure-company-search\src\data\companies.csv`
+  (Do NOT modify a single byte of the CSV content.)
+
+## Files to Create
+1. `package.json`, `vite.config.ts` (configure `@vitejs/plugin-react` + `@tailwindcss/vite` + Vitest), `tsconfig.json`, `index.html`, `src/main.tsx`, `src/index.css` (basic `@import "tailwindcss";` placeholder), `src/App.tsx` (minimal placeholder importing companies & search so `tsc` and `vite build` succeed), `.gitignore`.
+2. `.github/workflows/ci.yml` — clean GitHub Actions CI running on push/PR: `npm ci`, `npm run typecheck`, `npm test`, `npm run build`.
+3. `src/types/company.ts`:
+   - `CompanyStatus = 'Active' | 'Amalgamated' | 'Strike Off' | 'Under Liquidation'`
+   - `EntityType = 'Private' | 'Public'`
+   - `Company`:
+     - `company_number: string`
+     - `name: string`
+     - `old_name: string`
+     - `state: string`
+     - `incorporated: string` (YYYY-MM-DD)
+     - `status: CompanyStatus`
+     - `paid_up_capital_inr: number`
+     - Precomputed fields on `IndexedCompany extends Company`:
+       - `entityType: EntityType` (`PTC` -> `'Private'`, `PLC` -> `'Public'`)
+       - `incorporatedYear: number`
+       - `normalizedCin: string`
+       - `normalizedName: string` (lowercased, punctuation/parens stripped, `pvt`->`private`, `ltd`->`limited`, collapsed spaces)
+       - `compactName: string` (whitespace-free normalizedName for compound brand matching like "blue peak" -> "bluepeak")
+       - `coreName: string` (normalizedName without trailing `private limited` / `limited` — KEEP `india`!)
+       - `nameTokens: string[]`
+       - `normalizedOldName: string`
+       - `compactOldName: string`
+       - `coreOldName: string`
+       - `oldNameTokens: string[]`
+       - `exactNameCount: number` (how many of the 600 companies share this exact `normalizedName`)
+       - `coreFamilyKey: string` (brand + sector core ignoring `(india)`/`india`/`private`/`limited` for "similar companies" grouping)
+       - `coreFamilyCount: number`
+   - `MatchTier`: ordered enum/union (lower number = stronger match):
+     1. `'exact_cin'`
+     2. `'partial_cin'`
+     3. `'fuzzy_cin'`
+     4. `'exact_name'`
+     5. `'exact_old_name'`
+     6. `'core_name'`
+     7. `'core_old_name'`
+     8. `'token_name'`
+     9. `'fuzzy_name'`
+     10. `'token_old_name'`
+     11. `'fuzzy_old_name'`
+   - `SearchMatch`:
+     - `company: IndexedCompany`
+     - `tier: MatchTier`
+     - `matchedField: 'cin' | 'name' | 'old_name'`
+     - `isFuzzy: boolean`
+     - `matchedTokens: string[]` (canonical tokens from the company's matched field that matched, for UI highlighting)
+     - `correctionHint?: string` (e.g., if user typed "vasundhara", hint `"Vasundhra"`)
+   - `SortOption = 'relevance' | 'name_asc' | 'incorporated_desc' | 'incorporated_asc' | 'capital_desc'`
+   - `FilterState = { states: string[]; statuses: CompanyStatus[] }` (support multi-select states & statuses!)
+   - `FacetCount = { value: string; count: number }`
+   - `QueryNotice = { type: 'long_query_cin_extracted' | 'long_query_truncated' | 'punctuation_only'; message: string; extractedCin?: string }`
+   - `SearchResponse`:
+     - `matches: SearchMatch[]`
+     - `unfilteredMatchCount: number`
+     - `totalDatasetCount: number`
+     - `stateFacets: FacetCount[]` (self-excluding: respects query + selected statuses, ignores selected states!)
+     - `statusFacets: FacetCount[]` (self-excluding: respects query + selected states, ignores selected statuses!)
+     - `suggestions: string[]` (up to 4 clickable "Did you mean?" brand/company suggestions when `unfilteredMatchCount === 0` and query is non-empty)
+     - `notice: QueryNotice | null`
+     - `effectiveQuery: string`
+     - `exactNameGroupsInResults: number` (count of result items whose exact normalized name appears >=2 times in the current result set)
+
+4. `src/lib/csv.ts`:
+   - Zero-dependency clean RFC-4180 CSV parser (handles quoted fields, escaped quotes, CRLF/LF, BOM).
+   - Imports `companiesCsv` from `../data/companies.csv?raw` and exports `loadCompanies(): IndexedCompany[]` plus `ALL_STATES: string[]` and `ALL_STATUSES: CompanyStatus[]` (sorted cleanly, statuses in logical MCA order: `['Active', 'Amalgamated', 'Under Liquidation', 'Strike Off']`).
+
+5. `src/lib/format.ts`:
+   - `formatInrCompact(amount: number): string` -> Indian numbering: `>= 1_00_00_000` -> `₹4.29 Cr`, `>= 1_00_000` -> `₹47.40 L` (trim `.00` cleanly if integer or keep 2 decimals consistently, e.g. `₹6.00 L` or `₹6 L` — let's do `₹4.29 Cr`, `₹14.20 L`, `₹6 L` cleanly without ugly trailing zeros like `₹6.00 L` -> `₹6 L` or `₹14.2 L`!), `< 1_00_000` -> `₹50,000`.
+   - `formatInrExact(amount: number): string` -> `'en-IN'` formatted exact currency, e.g. `₹4,29,00,000`.
+   - `formatDate(isoDate: string): string` -> e.g. `23 Oct 1997`.
+   - `getCompanyAgeYears(isoDate: string, refYear?: number): number` -> integer years (default ref date `2026-12-23` or `new Date()`).
+   - `parseCin(cin: string)`: parses 21-char Indian CIN into `{ listingCode, listingLabel, nicCode, stateCode, year, companyTypeCode, companyTypeLabel, registrationNumber }` cleanly.
+
+6. `src/lib/search.ts`:
+   Keep it super readable, well-commented, pure TypeScript (~260–330 lines), linear scan over the 600 pre-indexed records:
+   - **Query sanitization & long-input handling:**
+     - Trim whitespace. If empty -> return all companies filtered by `filters` + sorted (default `name_asc` when query empty and sort is `'relevance'`), with accurate self-excluding facets.
+     - Regex check for embedded 21-char CIN (`/[LU]\d{5}[A-Z]{2}\d{4}[A-Z]{3}\d{6}/i`) when query length > 30 (e.g., pasted invoice/email line or 400-char paragraph!). If found, set `notice = { type: 'long_query_cin_extracted', message: ..., extractedCin }` and search by that CIN!
+     - If query length > 140 chars (and no embedded CIN): set `notice = { type: 'long_query_truncated', message: 'That looks like a very long input. Showing results for the first 80 characters — try entering just the company name or 21-character CIN.' }` and safely search using the truncated slice (or gracefully return 0 results with suggestions if it's random prose).
+     - If query contains only punctuation/symbols (`normalized.length === 0` after stripping punctuation): set `notice = { type: 'punctuation_only', ... }` and return 0 matches with helpful state (don't pretend all 600 matched!).
+   - **Normalization:**
+     - Lowercase, replace parentheses/hyphens/dots/slashes/commas with space, collapse whitespace.
+     - Expand legal abbreviations as whole words: `pvt` -> `private`, `ltd` -> `limited`, `co` -> `company`, `&` -> `and`.
+     - Compact form: remove all spaces (so `"blue peak"` matches `"bluepeak"`, `"lotus field"` matches `"lotusfield"`, `"ever line"` matches `"everline"`, `"west brooke"` matches `"westbrooke"`!).
+   - **CIN Matching:**
+     - `cleanCin = query.toUpperCase().replace(/[^A-Z0-9]/g, '')`
+     - Detect CIN-like query: starts with `U`/`L` + digits (len >= 4), OR exact 6 digits (registration number suffix), OR 5-digit NIC + state, OR len >= 14 alphanumeric containing digits.
+     - Tier 1 (`exact_cin`): `c.normalizedCin === cleanCin`
+     - Tier 2 (`partial_cin`): `cleanCin.length >= 4` and (`c.normalizedCin.startsWith(cleanCin)` OR (`/^\d{5,6}$/.test(cleanCin)` && `c.normalizedCin.endsWith(cleanCin)`))
+     - Tier 3 (`fuzzy_cin`): ONLY when `cleanCin.length >= 14 && cleanCin.length <= 23`: apply position-aware OCR fix (in CIN positions 1-5, 8-11, 15-20 where digits belong, map `O->0`, `I->1`, `L->1`, `S->5`; in letter positions 0, 6-7, 12-14 map `0->O`, `1->I`), then compute Damerau-Levenshtein distance <= 2 against `c.normalizedCin`.
+   - **Name & Old-Name Matching (same clean helper run on `name` and `old_name`):**
+     - **Exact full match:** `qNorm === fieldNorm` (or `qCompact === fieldCompact` when `qNorm.length >= 4`) -> `exact_name` / `exact_old_name`.
+     - **Exact core match:** `qCore === fieldCore` (where `core` strips trailing `private limited` / `limited` but KEEPS `india`) -> `core_name` / `core_old_name`.
+     - **Token matching (ALL query tokens must match within the SAME field):**
+       - Split query into tokens. Also support adjacent-token join for split compound words: if token `i` + token `i+1` joined equals or fuzzy-matches a single field token (e.g., `"blue" + "peak"` -> `"bluepeak"`, `"west" + "brook"` -> `"westbrooke"`), consume both tokens as a compound match!
+       - For each query token `qt`:
+         - Exact token match (`ft === qt`) -> exact
+         - Prefix token match (`qt.length >= 2 && ft.startsWith(qt)`) -> prefix (NOTE: NO arbitrary mid-word substring match! So `"ag"` matches `"agro"` but NEVER `"packaging"`!)
+         - Damerau-Levenshtein fuzzy token match with length-gated threshold:
+           - `qt.length <= 3`: maxDist = `0` (exact/prefix only! Prevents noisy short-token false positives!)
+           - `qt.length 4..7`: maxDist = `1` (OR `2` ONLY if first char matches AND `ft.length >= 7` and edit is vowel/transposition? Wait: let's check our real brands! `"zephirus"` (8)->`"zephyrus"` dist 1; `"zefirus"` (7)->`"zephyrus"` dist 2 (`f`->`ph` + `i`->`y`)! `"vasundhara"` (10)->`"vasundhra"` dist 1; `"harborly"` (8)->`"harbourly"` dist 1; `"sahyadri"` (8)->`"sahyadriya"` dist 2; `"kaveri"` (6)->`"kaveriya"` is prefix! `"quilon"` (6)->`"quillon"` dist 1; `"westbrook"` (9)->`"westbrooke"` dist 1; `"arohan"` (6)->`"aarohan"` dist 1; `"nilgiri"` (7)->`"nilgirica"` is prefix! `"nilgirika"` (9)->`"nilgirica"` dist 1; `"rangolia"` (8)->`"rangoliya"` dist 1! So `<=3: 0`, `4..7: 1`, `>=8: 2` handles virtually ALL real typos cleanly, and let's also allow `ph <-> f` phonetic normalization on a copy or `dist <= 2` when `qt.length >= 6 && ft.length >= 7 && qt[0] === ft[0]`? Wait: `qt.length <= 3: 0, 4..7: 1, >= 8: 2` plus simple `ph`->`f` phonetic fallback for `>=6` chars keeps zero false positives AND catches `"zefirus"` -> `"Zephyrus"`! Let's verify in tests!)
+       - If every query token matches (exact/prefix) -> `token_name` / `token_old_name`.
+       - If every query token matches with >=1 fuzzy match -> `fuzzy_name` / `fuzzy_old_name`, recording `correctionHint` (the matched field token that corrected the typo).
+     - **Important tie-breaking within the same tier:**
+       1. Lower tier rank wins (`exact_cin` < `partial_cin` < `fuzzy_cin` < `exact_name` < `exact_old_name` < `core_name` < `core_old_name` < `token_name` < `fuzzy_name` < `token_old_name` < `fuzzy_old_name`).
+       2. Fewer total fuzzy edits wins.
+       3. Higher token coverage ratio (`matchedTokens / fieldTokens`) wins (so searching `"Manthan Logistics"` ranks `Manthan Logistics Private Limited` above longer variants or exact match order).
+       4. `Active` status gets a mild tie-break preference over inactive statuses when relevance is otherwise identical.
+       5. Alphabetical by `name`, then `company_number` (100% deterministic!).
+     - **Important old_name collision rule:** If a company matches BOTH `name` and `old_name`, pick the stronger tier (`name` wins on tie). If two different companies match (one via `name`, one via `old_name`, like `"Udayan Healthcare Limited"`), BOTH are returned with their accurate `tier` and `matchedField`!
+   - **Suggestions ("Did you mean?"):** When `unfilteredMatchCount === 0` and query is valid non-empty text, scan unique brand roots (25) + sector words (12) + top company core names using Damerau-Levenshtein (slightly looser threshold `<= 3` for >=5 chars) and return up to 4 deduplicated, high-confidence clickable suggestions!
+   - **Helper `getNearTwins(company, allCompanies)`:** returns other companies sharing the same `coreFamilyKey` (excluding `company.company_number`), sorted with exact-name twins first, then Active first, then state.
+
+7. `src/lib/search.test.ts`:
+   Write a thorough **Vitest** suite (at least 20 focused tests) verifying:
+   - CSV loads all 600 companies cleanly with 0 parsing errors.
+   - Exact CIN, lowercase/dashed CIN, partial CIN prefix, last-6-digit CIN (`100685`), fuzzy CIN with transposition (`U16488TG1997PTC100658`), and OCR `O`/`0` typo.
+   - Embedded CIN extracted automatically from a 300-character pasted invoice paragraph.
+   - Exact name match, legal suffix precision (`Private Limited` vs `Limited` and `Pvt Ltd` expansion), `(India)` parentheses handling, split compound brands (`"blue peak"`, `"lotus field"`, `"west brook"`).
+   - Spelling mistakes: `Vasundhara` -> `Vasundhra`, `Harborly` -> `Harbourly`, `Quilon` -> `Quillon`, `Arohan` -> `Aarohan`, `Zefirus` -> `Zephyrus`, `Manthan Logistcs` -> `Manthan Logistics`.
+   - Short-token anti-overreach: `"ag"` matches `Agro` companies, NEVER `Packaging`.
+   - Old name search: `"Everline Foods Pvt Ltd"` and `"Everline Foods Private Limited"` both find `Quillon Agro India Private Limited` with `matchedField: 'old_name'`.
+   - Old-name / current-name collision: `"Udayan Healthcare Limited"` returns BOTH current `Udayan Healthcare Limited` (Delhi, Uttar Pradesh) AND `Vasundhra Packaging Limited` (Maharashtra, `old_name` match).
+   - Near-twin preservation: `"Manthan Logistics"` returns all 7 Manthan Logistics family records (all 5 exact `Manthan Logistics Private Limited` including both Active Telangana twins) with unique CINs and deterministic order.
+   - Self-excluding facets + filter-conflict recovery: filtering `"Everline Foods"` by `state: ['Maharashtra']` returns 0 filtered matches, `unfilteredMatchCount >= 1`, and `stateFacets` showing `West Bengal: 1`.
+   - Empty query, punctuation-only query (`"!!! ---"`), 500-char random prose (handled safely with notice, no crash), and gibberish query returning `"Did you mean?"` or empty suggestions cleanly.
+   - Formatters: `formatInrCompact` (`42900000` -> `₹4.29 Cr`, `600000` -> `₹6 L`), `formatInrExact`, `parseCin`.
+
+## Verification Required Before Finishing
+Run:
+1. `npm run typecheck`
+2. `npm test`
+3. `npm run build`
+All 3 must exit 0. Return a concise summary of created files, test count/results, and any edge cases noticed.
+
+===== 2 · Assistant =====
+
+Installing dependencies and running `typecheck`, `test`, and `build` in `filesure-company-search`. I will report the results as soon as the command finishes.
+
+===== 3 · Assistant =====
+
+
+
+Phase 1 (scaffold, data layer, deterministic search engine, Vitest suite, and CI) is complete in `C:\Users\Faizan Parvez\Desktop\Projects\Self\filesure-company-search`.
+
+### Created Files
+- **Dataset (exact byte-for-byte copy, SHA-256 verified):** [companies.csv](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/data/companies.csv) — 600 companies (601 lines including header, `FAD7D590EC092E0FD3C67A2CD499B39F7E7A84906CFC5357FDE6277B1A572E09`, 10 states, 4 statuses, 90 with `old_name`, 132 duplicate exact-name groups).
+- **Scaffold & CI:**
+  - [package.json](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/package.json), [package-lock.json](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/package-lock.json), [tsconfig.json](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/tsconfig.json), [vite.config.ts](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/vite.config.ts), [index.html](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/.gitignore) -> [index.html](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/index.html), [.gitignore](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/.gitignore), [src/vite-env.d.ts](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/vite-env.d.ts), [src/index.css](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/index.css), [src/main.tsx](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/main.tsx), minimal placeholder [src/App.tsx](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/App.tsx)
+  - [ci.yml](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/.github/workflows/ci.yml) (`npm ci`, `npm run typecheck`, `npm test`, `npm run build` on push/PR)
+- **Core Modules & Tests:**
+  - [company.ts](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/types/company.ts) — `Company`, `IndexedCompany`, `MatchTier`, `MATCH_TIER_RANK`, `SearchMatch`, `SortOption`, `FilterState`, `FacetCount`, `QueryNotice`, `SearchResponse`
+  - [csv.ts](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/lib/csv.ts) — zero-dependency RFC-4180 CSV parser (BOM, CRLF/LF/CR, quotes, escaped quotes), cached `loadCompanies()`, `ALL_STATES`, `ALL_STATUSES`
+  - [format.ts](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/lib/format.ts) — `formatInrCompact`, `formatInrExact`, `formatDate`, `getCompanyAgeYears`, `parseCin`
+  - [search.ts](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/lib/search.ts) — normalization/abbreviation expansion (`pvt`/`ltd`/`co`/`&`), embedded CIN extraction & long-input truncation, punctuation-only notice, CIN exact/partial/last-6/OCR+Damerau-Levenshtein fuzzy matching, current/old-name matching with compound-token joining and `ph->f` phonetic folding, self-excluding facets, `"Did you mean?"` suggestions, and `getNearTwins()`
+  - [search.test.ts](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/lib/search.test.ts) — 33 Vitest assertions covering CSV integrity, CIN/OCR/invoice extraction, legal suffixes & `(India)`, compound splits, fuzzy typos, short-token anti-overreach, `old_name` collisions, Manthan Logistics near-twins, self-excluding facets, edge inputs, suggestions, and formatters
+
+### Verification
+- `npm run typecheck` — passed (exit 0)
+- `npm test` — **33 passed / 33 total** (1.24s, exit 0)
+- `npm run build` — passed (exit 0; `dist/assets/index-WcKMcfWK.js` 295.86 kB / gzip 88.93 kB, `index-dAD51TA9.css` 6.32 kB / gzip 1.96 kB)
+
+### Edge Cases Handled / Noticed
+- **Compound-prefix join fix:** During initial test execution, `"west brook"` failed because `"west"` prefix-matched `"westbrooke"` on its own, which initially skipped joining `"west" + "brook"`. Updated [search.ts](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/lib/search.ts#L345-L368) so adjacent tokens still join when they extend a non-exact single match on the same field token (without stealing valid two-word prefix queries like `"man log"`).
+- **Near-twin ranking:** Using `coverage: 1` for `core_name` / `core_old_name` lets `Active` status break ties cleanly ahead of `Amalgamated` `Limited` variants (putting the 4 Active `Manthan Logistics Private Limited` records first).
+- **Dependency audit note:** `npm install` (with Node `v24.15.0`) reported `3 vulnerabilities (1 moderate, 2 critical)` in transitive packages; left untouched rather than running `--force`.

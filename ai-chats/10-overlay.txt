@@ -1,0 +1,95 @@
+===== 1 · User =====
+
+Act as the implementation sub-agent for this task.
+
+Fix two exact UX issues reported by the user in `C:\Users\Faizan Parvez\Desktop\Projects\Self\filesure-company-search`:
+1. **Clicking any blank area must dismiss the Inspector.**
+2. **Zero jerky layout reflow — make the right-side Inspector glide/blend smoothly over the right side at a locked 60 FPS** using pure GPU-composited `transform` + `opacity` transitions instead of snapping `<main>` from 1 column to 2 columns.
+
+Stay strictly scoped to `src/App.tsx`, `src/components/CompanyInspector.tsx`, `src/components/CompanyCard.tsx`, and `src/components/CompareBar.tsx`. Do NOT modify `src/lib/*`, `src/types/*`, or `src/data/companies.csv`. Do not spawn subagents or call delegate_task.
+
+Read `src/App.tsx`, `src/components/CompanyInspector.tsx`, `src/components/CompanyCard.tsx`, and `src/components/CompareBar.tsx` first.
+
+## Exact Specification
+
+### 1. Zero-Reflow 60 FPS Floating Overlay Inspector (`src/App.tsx` + `src/components/CompanyInspector.tsx`)
+- **NEVER snap `<main>` width or toggle grid columns!** Keep `<main className="mx-auto max-w-7xl px-4 pt-5 sm:px-6">` permanently stable at full width so opening/closing the Inspector triggers **0 card reflows** and **0 layout jerk**.
+- When `isDesktop && inspectorProps` is active, render inside `<AnimatePresence>`:
+  1. **Soft blending edge scrim (`key="inspector-scrim"`):**
+     - `fixed inset-0 z-30 pointer-events-none` (non-blocking so clicking another card on the left immediately switches to it in 1 click, AND blank-area clicks are handled cleanly by our global `pointerdown` listener!).
+     - Soft linear gradient blending from transparent on the left to subtle midnight tint on the right: `style={{ background: 'linear-gradient(to right, rgba(11,17,32,0.03) 0%, rgba(11,17,32,0.10) 58%, rgba(11,17,32,0.26) 100%)' }}`.
+     - Pure GPU opacity transition: `initial={{ opacity: 0 }}`, `animate={{ opacity: 1 }}`, `exit={{ opacity: 0 }}`, `transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}`.
+  2. **Floating right-side Inspector (`key="desktop-inspector"`):**
+     - `fixed top-4 right-4 z-40 w-[min(32rem,calc(100vw-2rem))] will-change-transform` with bottom inset `bottom-4` normally (or `bottom-22` when `hasCompareBar` is true so it never covers the Compare bar!).
+     - Pure GPU `transform` + `opacity` glide (expo-out curve, zero bouncy spring jerk!):
+       - `initial={{ x: '104%', opacity: 0.8 }}`
+       - `animate={{ x: 0, opacity: 1 }}`
+       - `exit={{ x: '104%', opacity: 0.8 }}`
+       - `transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}`
+     - Inside it, `<CompanyInspector>` has `h-full rounded-2xl border border-slate-900/12 shadow-[-20px_12px_48px_-12px_rgba(11,17,32,0.28)]`.
+     - Note: Remove the old `isInspectorExiting` / `showSplitLayout` state from `App.tsx` — no longer needed because `<main>` never changes layout!
+- Inside `CompanyInspector.tsx`:
+  - Make switching between companies inside the already-open floating panel buttery-smooth and subtle (no bouncy horizontal jump): `initial={{ opacity: 0, y: 6 }}` → `animate={{ opacity: 1, y: 0 }}`, `transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}` (retaining synchronous `scrollTop = 0` reset in `useLayoutEffect`).
+
+### 2. Click Any Blank Area to Dismiss (`src/App.tsx`, `src/components/CompanyCard.tsx`, `src/components/CompareBar.tsx`)
+- Add `data-company-card=""` attribute on `<article>` in `CompanyCard.tsx`.
+- Add `data-keep-inspector=""` attribute on the floating `<section>` in `CompareBar.tsx`.
+- In `App.tsx`, add a clean `useEffect` listening for `pointerdown` on `document` whenever `isDesktop && inspected` is truthy:
+  - Ignore if `event.button !== 0` or if a native `<dialog open>` is open.
+  - Let `target = event.target as HTMLElement | null`.
+  - If `!target` return.
+  - Keep open (do nothing) ONLY if:
+    - `paneRef.current?.contains(target)` (clicked inside the Inspector), OR
+    - `target.closest('[data-company-card]')` (clicked a company card — the card's own `onClick` handles switching or toggling closed!), OR
+    - `target.closest('[data-keep-inspector]')` (clicked CompareBar), OR
+    - `target.closest('dialog')` (clicked inside Compare dialog).
+  - For **EVERYTHING ELSE** (blank page margins, gaps between cards, empty header/toolbar/footer space, whitespace anywhere on the screen): call `closeInspector()` so the Inspector smoothly glides away!
+  - Note: in `closeInspector()`, only restore keyboard focus back to the card button when closing via keyboard (`Esc` or clicking the `×` button) — do NOT steal focus away if the user dismissed by clicking a blank area or clicking into the search input/dropdown! Pass an optional `restoreFocus = false` parameter (`closeInspector(true)` for `Esc` and `×` button, `closeInspector(false)` for outside blank-area click).
+
+## Verification Required Before Finishing
+1. Run `npm run typecheck`, `npm test` (all 39 tests must pass), and `npm run build` — all 3 exit 0.
+2. Run headless Chrome QA against `vite preview` (stop preview server & Chrome cleanly afterward!) at `1440×900`, `1366×768`, and `390×844`:
+   - Verify clicking a card opens the floating right-side Inspector with **ZERO card width change** (`cardWidthBefore === cardWidthAfter`, e.g., `1232px` stays `1232px`!).
+   - Verify clicking another card while open switches directly to that company in **1 click** (`scrollTop: 0`, `bodyOpacity: "1"`).
+   - Verify clicking **blank left margin**, **gap between two cards**, and **blank toolbar space** each dismiss the Inspector cleanly!
+   - Verify clicking inside the Inspector (e.g. clicking a CIN segment) keeps it open.
+   - Verify `0` console errors, `0` page errors, `0` horizontal overflow on `1440×900`, `1366×768`, and `390×844`.
+3. Capture 1 crisp verification screenshot at `1440×900` showing the floating Inspector blended cleanly over the right side of the full-width list:
+   `C:\Users\Faizan Parvez\.t3\userdata\providers\antigravity\7be9b928ae8cba283f02640839db79b9ad29c4740201527659e873129d9e1991\antigravity-acp\brain\d6eda516-1173-40ff-914f-2ef4fa16b97f\scratch\v23-desktop-1440-overlay.png`
+Return a concise summary of changes and verification results.
+
+===== 2 · Assistant =====
+
+Running the headless Chrome QA suite across `1440×900`, `1366×768`, and `390×844` and will report results as soon as it finishes.
+
+===== 3 · Assistant =====
+
+
+
+Implemented both UX fixes strictly within the four scoped files in `filesure-company-search` (no changes to `src/lib/*`, `src/types/*`, or `src/data/companies.csv`).
+
+### Changes
+- [App.tsx](C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/App.tsx)
+  - Removed `isInspectorExiting` and `showSplitLayout` state and locked `<main>` permanently to `mx-auto max-w-7xl px-4 pt-5 sm:px-6` so opening/closing triggers zero grid or card reflow.
+  - Moved the desktop Inspector into a viewport-fixed `<AnimatePresence>` overlay with:
+    - Soft right-edge scrim (`key="inspector-scrim"`, `pointer-events-none fixed inset-0 z-30`, linear gradient `rgba(11,17,32,0.03)` → `0.10` → `0.26`, `opacity` `0.24s` `[0.22, 1, 0.36, 1]`).
+    - Floating panel (`key="desktop-inspector"`, `fixed top-4 right-4 z-40 w-[min(32rem,calc(100vw-2rem))] will-change-transform`, `bottom-22` when `hasCompareBar` else `bottom-4`, `x: '104%'`/`opacity: 0.8` → `x: 0`/`opacity: 1`, `0.28s` `[0.22, 1, 0.36, 1]`).
+    - `<CompanyInspector>` styled with `h-full rounded-2xl border border-slate-900/12 shadow-[-20px_12px_48px_-12px_rgba(11,17,32,0.28)]`.
+  - Added a `document` `pointerdown` listener (active while `hasDesktopInspector` is true; ignores `event.button !== 0` and open `<dialog open>`) that dismisses on any blank area outside `paneRef`, `[data-company-card]`, `[data-keep-inspector]`, and `dialog`.
+  - Updated `closeInspector(restoreFocus = false)` so `Escape` and the `×` button pass `true` while blank-area dismissal passes `false` (no stolen focus).
+- [CompanyInspector.tsx](C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/components/CompanyInspector.tsx)
+  - Changed company-switch motion to `initial={{ opacity: 0, y: 6 }}` → `animate={{ opacity: 1, y: 0 }}` (`duration: 0.16`, `ease: [0.22, 1, 0.36, 1]`), keeping the synchronous `scrollTop = 0` reset in `useLayoutEffect`.
+- [CompanyCard.tsx](C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/components/CompanyCard.tsx) — added `data-company-card=""` to `<article>`.
+- [CompareBar.tsx](C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/components/CompareBar.tsx) — added `data-keep-inspector=""` to the floating `<motion.section>`.
+
+### Verification
+- `npm run typecheck`, `npm test` (39/39 passed), and `npm run build` all exited `0`.
+- Headless Chrome CDP QA against `vite preview` passed all **21/21** checks (preview server and Chrome stopped; zero orphaned processes):
+  - **Zero reflow & no overflow:** `1440×900` (`cardWidth`: `1232px` → `1232px`, `mainWidth`: `1280px` → `1280px`, `scrollWidth: 1430`), `1366×768` (`cardWidth`: `1232px` → `1232px`, `scrollWidth: 1356`), `390×844` (drawer opens, `scrollWidth: 390` closed & open).
+  - **1-click switching:** Clicking card 2 switches directly with `scrollTop: 0` and `bodyOpacity: "1"`.
+  - **Blank-area dismissal:** Left margin (`DIV`), card gap (`UL`), and blank toolbar space (`DIV`) each dismiss the Inspector.
+  - **Keep-open & coexistence:** Clicking a CIN segment inside the Inspector or inside `CompareBar` keeps it open; `CompareBar` clears the Inspector cleanly (`paneBottom: 812`, `barTop: 818`).
+  - **Focus handling:** Clicking search input dismisses without stealing focus (`INPUT`); `Escape` and `×` dismiss and restore focus to the card button.
+  - **Errors:** `0` console errors, `0` page errors.
+- Note: the repo has no commits yet (`git status --short` shows only untracked project files).
+- Screenshot captured and inspected: [v23-desktop-1440-overlay.png](C:/Users/Faizan%20Parvez/.t3/userdata/providers/antigravity/7be9b928ae8cba283f02640839db79b9ad29c4740201527659e873129d9e1991/antigravity-acp/brain/d6eda516-1173-40ff-914f-2ef4fa16b97f/scratch/v23-desktop-1440-overlay.png) (note: as expected for a full-width overlay, the card's right-side Compare checkbox sits behind the floating Inspector while open, and **+ Add to compare** inside the Inspector controls comparing).

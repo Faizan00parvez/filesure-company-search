@@ -1,0 +1,735 @@
+===== 1 · User =====
+
+[Company search _ FileSure.pdf](t3-context://v1/file/file_eb992316-d633-4070-b183-39e7222bae83) 
+
+
+Make sure we will make a solid project that will impress the recruiter and properly showcase our skills and talent working with the AI models and agents and all. Also it doesn't look like slop or a generic project and it is also not very different from our strong points, our resume, and all
+
+===== 2 · Assistant =====
+
+I reviewed the take-home brief ([Company search _ FileSure.pdf](file:///C:/Users/Faizan%20Parvez/.t3/userdata/attachments/mcp-launch-7a7be4dbf89d7baeaed8a6cb2668e80737d518cce73543fa272f5ee3ad740931-7810480e-d35a-4128-aad4-2be0b8c984f3-pdf.pdf)), the JD ([fileSure-JD.pdf](file:///C:/Users/Faizan%20Parvez/Downloads/fileSure-JD.pdf)), and your resume ([Faizan-Parvez-Software-Engineer.pdf](file:///C:/Users/Faizan%20Parvez/Downloads/Faizan-Parvez-Software-Engineer.pdf)).
+
+### What will actually win this take-home
+1. **Built for real FileSure users (CAs, lawyers, business owners) — zero AI slop:**
+   - Search-first light editorial/RegTech UI (crisp typography, `tabular-nums` for CIN/LLPIN, high scan density without clutter) instead of a bloated marketing hero or dark-neon template.
+   - Instant visual differentiation for **near-twins** (status badge, state/RoC, CIN/LLPIN, incorporation year, entity type, and explicit **"Formerly known as…"** badges whenever a match hits an old name).
+   - First-class handling of every judged edge case: **empty state** (immediately usable + realistic 1-click sample queries), **misspelt / old-name / partial-CIN queries** with match highlighting + "why it matched", **filter-conflict recovery** (*"0 in Maharashtra · Active — 3 matches in other states"*), and **very long pasted inputs** (safe handling, no overflow, helpful guidance).
+2. **Aligned with your actual resume & easy to defend live:**
+   - Mirrors your shipped work (`DropHost`, `PulseDeck`, `Read Nūr`) and **Nothing QA** discipline: clean React/Next.js + TypeScript + Tailwind codebase, a **transparent, deterministic client-side search & ranking engine** (no opaque black-box magic so you can explain every line in your 10-min video and edit it live in the 30-min next round), plus an automated **QA test suite** covering typos, old names, near-twins, filters, and long-paste edge cases.
+3. **AI-chat & video readiness:**
+   - Because FileSure reviews **unedited AI chat exports** and looks for clear steering (not accepting the first draft blindly), we'll inspect the real CSV first, design from the actual data quirks, audit desktop + mobile visually, and catch/fix real issues cleanly in the repo.
+
+---
+
+### Before we start — 1 blocker + 2 quick choices
+1. **The 600-company CSV:** Please download the CSV from the FileSure project page (`Download the company list (CSV)`) and either attach it here or drop it in your Downloads / workspace folder so I can inspect the exact columns, near-twin patterns, old names, states, and statuses before designing the search engine and UI.
+2. **Framework & Deploy target:** Do you prefer **Next.js + Tailwind** (matches `PulseDeck` on your resume, deploys to Vercel) or **Vite + React + TypeScript + Tailwind** (lighter, instant HMR for the 30-min live interview, deploys to Vercel or Cloudflare Pages)? *(My pick: **Vite + React + TS + Tailwind** or minimal **Next.js App Router** — whichever you're most comfortable modifying live on a call.)*
+3. **Project folder name:** Should we create it at `C:\Users\Faizan Parvez\Desktop\Projects\Self\filesure-company-search`?
+
+===== 3 · User =====
+
+[companies.csv](t3-context://v1/file/file_aec72e2b-2641-4ef4-a592-1e967ebeed75) 
+
+Well I am totally not into full-stack development. I am a DevOps and cloud engineer so do the thing that I can prepare for it if I get selected
+
+===== 4 · Assistant =====
+
+I inspected all 600 rows of [companies.csv](file:///C:/Users/Faizan%20Parvez/.t3/userdata/attachments/mcp-launch-7a7be4dbf89d7baeaed8a6cb2668e80737d518cce73543fa272f5ee3ad740931-ce1d4648-4def-4f44-a8b2-0929851c9e98-csv.csv) — here are the key data quirks we'll design around:
+- **132 exact duplicate company names** and **177 near-twin groups** (including two *Active* companies both named `Manthan Logistics Private Limited` in *Telangana* that differ only by CIN, incorporation date, paid-up capital, and former name).
+- **90 companies with an `old_name`** — 35 use `Pvt Ltd` abbreviations, and **30 share an `old_name` identical to another company's current name** (so searches must surface both clearly with "Matched former name" provenance).
+- **All 600 CINs** are valid 21-character Indian CINs (`506 PTC` Private / `94 PLC` Public), spanning 10 states, 4 MCA statuses, and `₹2 L`–`₹4.99 Cr` paid-up capital.
+
+To fit your **DevOps / Cloud Engineer** profile (easy to walk through in 10 minutes and modify live in the 30-minute interview), I'm keeping the architecture intentionally clean and transparent: a **Vite + React + TypeScript + Tailwind** static app (~10 clean files), a deterministic search engine with a **Vitest QA test suite**, and a **GitHub Actions CI** workflow.
+
+Running a quick search-architecture review first so we catch any ranking/typo blind spots before scaffolding.
+
+===== 5 · Assistant =====
+
+Architecture review complete — we tightened the search design around ordered match tiers (instead of opaque magic scores), length-gated typo tolerances (preventing short-token false positives like `ag` matching `Packaging`), whitespace-free compound matching (`blue peak` → `Bluepeak`), position-aware CIN OCR/typo handling, and self-excluding facet counts.
+
+Next, I'm scaffolding `filesure-company-search` with the unmodified `companies.csv`, the deterministic search & formatting modules, a Vitest QA suite, and a GitHub Actions CI pipeline. Once tests pass, we'll craft the production `filesure.in`-grade UI.
+
+===== 6 · Assistant =====
+
+The app scaffold, CSV parser, deterministic search engine, formatters, GitHub Actions CI, and **33/33 Vitest unit tests** are built and passing in [filesure-company-search](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search) — we even caught and fixed a real compound-word prefix bug (`"west brook"` → `"Westbrooke"`) during testing.
+
+Next, I'm crafting the production `filesure.in`-style UI components (search-first layout, near-twin disambiguation cards, CIN anatomy drawer, side-by-side compare modal, and graceful empty/wrong/long-input recovery) for both desktop and mobile.
+
+===== 7 · Assistant =====
+
+The FileSure UI is built — crisp light RegTech layout, Plus Jakarta Sans + JetBrains Mono `tabular-nums`, search-first header, near-twin disambiguation cards, 21-character CIN anatomy drawer, side-by-side comparison modal, and 0 accessibility violations across desktop and mobile.
+
+Next, I'm running an adversarial QA pass (extra Indian spelling variants, 360px/390px mobile layout check with long state names like `Uttar Pradesh`, production preview check across all edge states), writing `README.md`, and initializing the Git repo cleanly.
+
+===== 8 · Assistant =====
+
+**FileSure Company Search** is built, verified on desktop and mobile, and ready for your local review in [filesure-company-search](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search).
+
+### What Was Built (DevOps-Friendly, Zero Slop)
+- **Data & Deterministic Search Engine** ([csv.ts](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/lib/csv.ts), [search.ts](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/lib/search.ts), [format.ts](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/lib/format.ts)):
+  - Exact byte-for-byte copy of [companies.csv](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/data/companies.csv) (600 companies) parsed once at startup.
+  - **11 ordered match tiers** (no opaque magic scores): exact/partial/last-6/fuzzy+OCR CIN → exact/core/token/fuzzy current & former names, with `Pvt`/`Ltd`/`(India)` normalization, compound-word joining (`blue peak` → `Bluepeak`), `ph→f` & `y→i` phonetic folding, and short-token anti-overreach (`ag` matches `Agro`, never `Packaging`).
+  - **Edge inputs handled cleanly:** embedded 21-char CIN auto-extraction from long pasted text, >140-char safe truncation banner, punctuation-only prompt, `"Did you mean?"` suggestions, and **self-excluding state/status facets** with 1-click filter-conflict recovery.
+- **Production `filesure.in`-Style UI** ([App.tsx](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/App.tsx), [CompanyCard.tsx](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/components/CompanyCard.tsx), [CompanyDrawer.tsx](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/components/CompanyDrawer.tsx), [CompareBar.tsx](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/components/CompareBar.tsx), [EmptyState.tsx](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/components/EmptyState.tsx)):
+  - Crisp light RegTech design (`Plus Jakarta Sans` + `JetBrains Mono` `tabular-nums`, Indian `₹ Cr / L` formatting, 1-click Copy CIN).
+  - Built for **near-twin disambiguation**: aligned desktop scan columns, explicit **`Matched former name`** provenance badges, a **6-segment CIN anatomy drawer**, and an unobtrusive **side-by-side comparison modal** highlighting differing fields.
+- **QA & DevOps Signature** ([search.test.ts](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/lib/search.test.ts), [ci.yml](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/.github/workflows/ci.yml), [README.md](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/README.md)):
+  - `npm run typecheck` — passed (`0` errors)
+  - `npm test` — **39 / 39 Vitest tests passed** (`562ms`)
+  - `npm run build` — passed
+  - Headless browser QA (`360px`, `390px`, `1440px`) — `0` console errors, `0` horizontal overflow, `0` accessibility violations.
+  - **3 real issues caught & fixed during testing** (great material for your video): `"west brook"` compound prefix bug, `"Sahiadri"` → `Sahyadriya` phonetic gap, and `360px/390px` mobile `Uttar Pradesh` card squeezing.
+
+### Your Private Prep & Video Walkthrough Guide
+I created a tailored prep guide (kept outside the public repo) in [filesure-interview-prep-guide.md](file:///C:/Users/Faizan%20Parvez/.t3/userdata/providers/antigravity/7be9b928ae8cba283f02640839db79b9ad29c4740201527659e873129d9e1991/antigravity-acp/brain/d6eda516-1173-40ff-914f-2ef4fa16b97f/filesure-interview-prep-guide.md) with:
+- A 5-minute codebase mental map for a DevOps engineer
+- A timestamped 10-minute video demo & code-walkthrough script (including the 3 real AI catches)
+- A 30-minute live-interview change-request cheat sheet
+- Your 4-item submission checklist (including exporting unedited AI chats into `ai-chats/` before pushing)
+
+### Next Steps (Local Preview First)
+Run it locally to test desktop + mobile in your browser:
+```powershell
+cd "C:\Users\Faizan Parvez\Desktop\Projects\Self\filesure-company-search"
+npm run dev
+```
+Let me know if you want any tweaks after trying it locally, or say **"deploy"** when you're ready to commit, export the unedited AI chats, push to GitHub, and deploy the live page!
+
+===== 9 · User =====
+
+Can you tell me what this is, like you were explaining, like I am a 5-year-old?
+
+===== 10 · Assistant =====
+
+Imagine a giant school register with **600 kids** written in a spreadsheet (`companies.csv`).
+
+The problem is:
+- Sometimes **5 different kids have the exact same name** (like 5 kids all named *"Manthan Logistics"*!).
+- Sometimes a kid **changed their name** last year, and you only remember their **old name**.
+- Sometimes you **spell their name slightly wrong** (like typing *"Vasundhara"* instead of *"Vasundhra"*).
+- Sometimes you only know their **roll number** (the 21-character CIN code) — or even just the **last 6 digits** of it.
+
+### What we built is a super-smart librarian for that register:
+
+1. **You type whatever you remember** into one big search box — a name, an old name, a roll number, or even a messy spelling mistake.
+2. **The librarian checks all 600 cards instantly in your browser** (no slow server needed!) using a simple checklist from most-exact to closest-guess:
+   - First: *"Does this match a roll number (CIN)?"*
+   - Next: *"Does this match a kid's current name or old name?"*
+   - Next: *"Did you spell it slightly wrong or put a space in the middle (`blue peak` instead of `Bluepeak`)? Let me fix the spelling and find the closest match!"*
+3. **It never mixes up twins:** Even when two companies have the *exact same name, same state, and both are Active*, every card puts their **ID number (CIN), State, Birthday (Incorporation Date), Money (Paid-up Capital), and Old Name** right next to each other — and lets you pick 2 or 3 twins to **compare side by side** with the differences highlighted.
+4. **If you click a company**, a side drawer opens and even **decodes the 21-character CIN** like a secret code (telling you which letters mean Unlisted, Industry, State, Year, Private/Public, and Serial Number).
+5. **If nothing matches, it never leaves you stuck:**
+   - If your State/Status filters hid the results, it says *"Hey, 1 match exists in West Bengal — click here to switch!"*
+   - If you made a wild typo, it says *"Did you mean...?"*
+   - If you accidentally pasted a giant paragraph, it doesn't break — and if a CIN is hiding inside that paragraph, it pulls the CIN right out for you.
+
+### And how is the code organized?
+Just **2 parts**:
+- **The Brain (`src/lib/`)**: Reads the 600-row spreadsheet, runs the search rules, formats Indian Rupees (`₹ Cr / L`), and has **39 automated tests** (`search.test.ts`) that check the librarian doesn't make mistakes.
+- **The Face (`src/components/`)**: The clean web page you see on laptop and phone.
+
+If you ever want to explain it in the interview in one sentence:
+> *"It's a fast, client-side Indian company search engine over 600 MCA records that handles typos, old names, CIN lookups, and identical-name twins cleanly on both desktop and phone, backed by 39 automated tests."*
+
+===== 11 · User =====
+
+Okay the functionality is good but I didn't like the frontend UI that you have used. Don't you think this feels like a generic frontend with the search bar and the list? Can you make it more interactive with something like using some Hyperframes or Rio motions, something more modern which looks more modern? Have some good color contrast as well.
+
+It gives an experience to whoever is searching for these Indian companies, not just like a search bar where it is written like a list. Whenever a recruiter looks into this website, he should know that efforts are put into this website to be built. As of now this looks like a 5 out of 10 so we need to make it like a 9 out of 10. Research about it:
+- How does this type of website look?
+- What are their negative points?
+- What are their disadvantages?
+- How can we overcome them?
+- How can we make it more modern, more responsive, more dynamic?
+
+===== 12 · Assistant =====
+
+Fair critique — V1 was clean and functional, but a flat white search box + vertical card list still reads like a safe 5/10.
+
+### Research Summary: How Indian MCA / Registry Sites Look & Why They Fail
+1. **How they look today (`ZaubaCorp`, `Tofler`, `MCA V3`, `FileSure`):** Plain search box → flat list of text rows → clicking a company opens a brand-new tab/page. Heavy display ads (ZaubaCorp), sudden paywalls mid-investigation, and dense desktop-only tables.
+2. **Their biggest disadvantages for CAs & lawyers:**
+   - **Context loss on near-twins:** To tell 5 identically named companies apart, users open 5 separate tabs and jump back and forth.
+   - **Zero real-time visual feedback:** Typing or filtering feels dead — no live view of status distribution, why a result matched, or how fast/confident the match was.
+   - **Low visual contrast & poor mobile ergonomics:** Dense gray-on-white tables break or squeeze on phones during client meetings.
+3. **How modern RegTech / FinTech tools overcome this (`Stripe`, `Linear`, `Raycast`, `Perplexity Finance`):**
+   - **High-contrast split-tone command canvas:** A deep midnight command header anchoring the search bar & live analytics above a crisp, high-legibility light data workbench.
+   - **Live Split-Pane Master-Detail Workbench:** Keep the results stream pinned on the left with keyboard `↑`/`↓` traversal while a **live sticky Inspector** updates smoothly on the right (and becomes a clean spring sheet on mobile).
+   - **Interactive visual micro-feedback:** Animated proportional status bars, interactive clickable code/CIN decoders, and visual context meters instead of walls of plain text.
+
+---
+
+### V2 Upgrade In Progress (9/10 Interactive Workbench with `motion/react`)
+I installed `motion` (`motion/react` — fast React spring physics, better suited for live UI interactivity than HyperFrames which is a video-rendering engine) and kicked off the V2 rebuild keeping all 39 search engine tests untouched:
+- **High-contrast Midnight Command Band (`#0B1120`)** with a floating white command search bar, dynamic live mode pill (`CIN` / `Former Name` / `Fuzzy`), real `performance.now()` latency readout (`0.4 ms`), and 4 interactive scenario chips with micro-labels.
+- **Live Animated Status Distribution Bar** that morphs smoothly with spring physics on every keystroke and doubles as a clickable filter.
+- **Live Split-Pane Master-Detail Workbench on Desktop (`lg:`):** Browse cards with click or `↑`/`↓` arrows while the sticky right **Live Inspector** crossfades smoothly with an **interactive 6-segment CIN Anatomy Explorer** (hover/click any segment to decode it), **animated Paid-up Capital & Incorporation Timeline bars**, and clickable near-twin siblings (automatically collapsing to a smooth bottom sheet on mobile).
+
+I'll inspect the desktop (`1440px`) and mobile (`390px`) screenshots as soon as the build completes and share them right here.
+
+===== 13 · Assistant =====
+
+The V2 visual audit looks awesome — desktop (`1440px` / `1024px`) and mobile (`390px` / `360px`) passed with 0 console errors, 0 horizontal overflow, and 0 accessibility violations.
+
+I've updated your private prep guide and I'm finishing the final `README.md` sync and build/test verification right now. I'll share the desktop + mobile screenshots and local preview instructions as soon as that finishes.
+
+===== 14 · Assistant =====
+
+The **V2 Live Registry Workbench** is complete and verified — here is how it looks now on desktop and mobile:
+
+![V2 Desktop Workbench — Manthan Logistics near-twins & live Inspector](C:\Users\Faizan Parvez\.t3\userdata\providers\antigravity\7be9b928ae8cba283f02640839db79b9ad29c4740201527659e873129d9e1991\antigravity-acp\brain\d6eda516-1173-40ff-914f-2ef4fa16b97f\scratch\v2-desktop-1440-search.png)
+
+![V2 Mobile Browse — 390px](C:\Users\Faizan Parvez\.t3\userdata\providers\antigravity\7be9b928ae8cba283f02640839db79b9ad29c4740201527659e873129d9e1991\antigravity-acp\brain\d6eda516-1173-40ff-914f-2ef4fa16b97f\scratch\v2-mobile-390-browse.png)
+
+![V2 Mobile Bottom Sheet Inspector — 390px](C:\Users\Faizan Parvez\.t3\userdata\providers\antigravity\7be9b928ae8cba283f02640839db79b9ad29c4740201527659e873129d9e1991\antigravity-acp\brain\d6eda516-1173-40ff-914f-2ef4fa16b97f\scratch\v2-mobile-390-drawer.png)
+
+### What Changed From V1 (5/10) → V2 (9/10+)
+- **High-Contrast Split-Tone Command Canvas:** Deep midnight command band (`#0B1120`) with architectural grid lines, elevated white floating search bar, dynamic query-mode pill (`Name` / `Fuzzy` / `Former Name` / `CIN`), real `performance.now()` latency readout, keyboard shortcut hints (`/`, `↑↓`, `Enter`, `Esc`), and 4 interactive scenario chips with micro-labels.
+- **Live Animated Status Distribution Bar ([StatusDistributionBar.tsx](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/components/StatusDistributionBar.tsx)):** Powered by `motion/react` (wrapped in `<MotionConfig reducedMotion="user">`) — morphs proportionally in real time as you search/filter and doubles as a clickable status filter.
+- **Live Split-Pane Master-Detail Workbench ([App.tsx](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/App.tsx), [CompanyInspector.tsx](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/components/CompanyInspector.tsx)):**
+  - Desktop (`>=1024px`) keeps the results stream pinned on the left with keyboard **`↑`/`↓`** navigation and a live sticky **Inspector** on the right (no tab-hopping across near-twins!).
+  - Includes an **interactive 6-segment CIN Anatomy Explorer** (hover/click any segment to decode it), **Paid-up Capital Rank bar** (`Ranks X of 600`), **Incorporation Timeline (`1985–2024`)**, former-name provenance card, and clickable sibling twins — collapsing cleanly into a bottom sheet on phones ([CompanyDrawer.tsx](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/components/CompanyDrawer.tsx)).
+- **Proportional State Filter & Side-by-Side Diff Modal ([ResultsToolbar.tsx](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/components/ResultsToolbar.tsx), [CompareBar.tsx](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/components/CompareBar.tsx)):** State dropdown shows subtle proportional count bars per state, and the dark floating compare tray opens a diff table highlighting exact differences between identical-name twins.
+
+### Verification (All Passing)
+- `npm run typecheck` — exit `0`
+- `npm test` — **39 / 39 Vitest tests passed** (`src/lib/*`, `src/types/*`, and `companies.csv` untouched)
+- `npm run build` — exit `0`
+- Headless Chrome QA (`360px`, `390px`, `768px`, `1024px`, `1440px`) — `0` console errors, `0` horizontal overflow, `0` accessibility violations
+- Updated [README.md](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/README.md) and your private V2 video + live-interview guide at [filesure-interview-prep-guide.md](file:///C:/Users/Faizan%20Parvez/.t3/userdata/providers/antigravity/7be9b928ae8cba283f02640839db79b9ad29c4740201527659e873129d9e1991/antigravity-acp/brain/d6eda516-1173-40ff-914f-2ef4fa16b97f/filesure-interview-prep-guide.md) (which also frames how you steered V1 → V2 as a standout story for FileSure's rubric).
+
+### Try It Locally Now
+```powershell
+cd "C:\Users\Faizan Parvez\Desktop\Projects\Self\filesure-company-search"
+npm run dev
+```
+Test the arrow keys (`↑`/`↓`), clicking CIN segments, comparing two `Manthan Logistics` twins, and resizing down to phone width. Tell me if you want any tweaks, or say **"deploy"** when you're ready to commit, export the unedited AI chats into `ai-chats/`, push to GitHub, and ship the live URL!
+
+===== 15 · User =====
+
+Clicking on the file share icon and the name, I have not been redirected to the home page 
+
+Don't use Opus from now on. You can only use 6.3 Astra in medium reasoning 
+
+And also find ways you can improve the front end as well. It looks better than the previous one but I think it needs some more refining so you can use yourself, Neon, in high reasoning and 6.3 Astra in medium reasoning and if you are doing any repetitive task, you can use Helium in extra-high reasoning from other Gemini accounts
+
+===== 16 · Assistant =====
+
+Great catch — and looking closely at your screenshot also revealed a **second real bug**: the right Inspector stayed scrolled past its own header (cutting off the company name, status pill, and former-name banner) with a clunky Windows scrollbar.
+
+Understood on model routing (**no Opus** — using Neon + `gpt-6.3-astra (medium)` + Helium `xhigh` only). I'm running a quick architecture critique with `gpt-6.3-astra (medium)` on our V2.1 fixes (clickable FileSure home reset, pinned Inspector header + scroll reset + custom thin scrollbar, tighter above-the-fold Command Band, ambient depth sheen, and interactive CIN tile micro-labels + quick-pivot actions), then applying and visually re-verifying everything.
+
+===== 17 · Assistant =====
+
+
+
+`gpt-6.3-astra (medium)` sharpened our V2.1 plan — catching a few subtle edge cases (keeping the pinned Inspector header extra compact for 768px laptops, placing the scroll container outside `AnimatePresence` with `useLayoutEffect` so even same-company searches reset cleanly, cancelling pending URL debounce timers on logo click, and using a `3×2` CIN grid on 360px phones).
+
+Helium (`xhigh`) is now applying all V2.1 fixes and running headless Chrome verification at `1366×768`, `1440×900`, `390×844`, and `360×780`. I'll inspect the new screenshots and report back as soon as it wraps up.
+
+===== 18 · Assistant =====
+
+Both bugs are fixed and the V2.1 visual polish is verified across `1366×768`, `1440×900`, `390×844`, and `360×780`:
+
+![V2.1 Laptop 1366×768 — exact CIN search with pinned Inspector header & clean above-the-fold layout](C:\Users\Faizan Parvez\.t3\userdata\providers\antigravity\7be9b928ae8cba283f02640839db79b9ad29c4740201527659e873129d9e1991\antigravity-acp\brain\d6eda516-1173-40ff-914f-2ef4fa16b97f\scratch\v21-laptop-1366-cin.png)
+
+![V2.1 Desktop 1440×900 — near-twins, soft-plum active card, Search all 7 pivot & micro-labelled CIN tiles](C:\Users\Faizan Parvez\.t3\userdata\providers\antigravity\7be9b928ae8cba283f02640839db79b9ad29c4740201527659e873129d9e1991\antigravity-acp\brain\d6eda516-1173-40ff-914f-2ef4fa16b97f\scratch\v21-desktop-1440-twins.png)
+
+![V2.1 Mobile 360×780 — bottom sheet with 3×2 CIN Breakdown tiles](C:\Users\Faizan Parvez\.t3\userdata\providers\antigravity\7be9b928ae8cba283f02640839db79b9ad29c4740201527659e873129d9e1991\antigravity-acp\brain\d6eda516-1173-40ff-914f-2ef4fa16b97f\scratch\v21-mobile-360-drawer.png)
+
+### What Was Fixed & Refined (V2.1)
+1. **Clickable `[F] FileSure` logo resets to Home ([Header.tsx](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/components/Header.tsx), [App.tsx](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/App.tsx)):** Clicking the icon or `FileSure` wordmark immediately clears search, filters, sort, overlays, and pending URL debounce timers (`/` clean URL), resets Inspector scroll, and scrolls smoothly to the top. Also added an inline `Reset` button in [ResultsToolbar.tsx](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/components/ResultsToolbar.tsx).
+2. **Fixed Inspector Scroll Cut-Off & Native Windows Scrollbar Arrows ([CompanyInspector.tsx](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/components/CompanyInspector.tsx), [index.css](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/index.css)):**
+   - Pinned a compact `126px` Identity Header (`Name`, `Status`, clickable `RoC {State}` filter pill, `Copy CIN`, `Copy summary`, `+ Add to compare`) above a persistent scrollable body with synchronous `useLayoutEffect` scroll reset (so even searching the same CIN resets cleanly to top).
+   - Fixed a `motion` v15 `AnimatePresence mode="wait"` stall we caught during headless QA that could leave the inspector body blank on rapid query switches.
+   - Added cross-browser arrow-free `.thin-scrollbar` styling (fixing Chromium 121+ `scrollbar-color` inheritance that previously forced Windows `▲`/`▼` scrollbar arrows).
+3. **Sharper Above-the-Fold Proportion & Micro-Craft:**
+   - Tightened the dark Command Band (~20% shorter) with a subtle radial plum/indigo ambient sheen so the pinned Inspector header, Former Name card, CIN Breakdown, and Paid-up Capital rank bar all fit above the fold on `1366×768`.
+   - Added uppercase micro-labels (`LIST`, `NIC`, `STATE`, `YEAR`, `TYPE`, `REG NO`) inside the 6 CIN tiles — rendering as a crisp 1-line strip on desktop and a `3×2` grid on `360px` phones.
+   - Added interactive pivots (`RoC {State}` filter button + `Search all N` button on `Similar names`), exact substring highlighting for partial CIN queries ([HighlightText.tsx](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/components/HighlightText.tsx)), soft-plum active card surface ([CompanyCard.tsx](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/components/CompanyCard.tsx)), and `aria-live="polite"` copy confirmation ([CopyButton.tsx](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/components/CopyButton.tsx)).
+
+### Verification
+- `npm run typecheck` — exit `0`
+- `npm test` — **39 / 39 passed** (`src/lib/*`, `src/types/*`, `companies.csv` untouched)
+- `npm run build` — exit `0`
+- Headless Chrome QA (`1366×768`, `1440×900`, `390×844`, `360×780`) — `0` console errors, `0` horizontal overflow, verified logo home reset, scroll reset, partial-CIN highlighting, and `RoC` / `Search all` pivots.
+
+Refresh your local dev server (`npm run dev`) to try it out — and let me know when you're ready to **"deploy"** (commit cleanly, export unedited AI chats into `ai-chats/`, push to GitHub, and deploy the live site)!
+
+===== 19 · User =====
+
+Do you think we can do something like this in the list? If you tap on any company, the details of the company pop out rather than staying on the right side. When we click on it, it will pop out and then shift to the right side where it is now. If we click on another one, it will go away and pop out that detail. I don't want it staying on the right side all the time if the user is just viewing the list of the companies
+
+===== 20 · Assistant =====
+
+Great UX instinct — keeping the browse list completely clean and full-width until a user actually clicks a company makes scanning way more spacious.
+
+I'm updating the workbench so:
+- **By default (browsing/searching):** Full-width clean company list with **no Inspector pinned on the right**.
+- **Click any company:** The list shifts left and the **Inspector pops out smoothly into the right pane** (with a crisp `×` close button).
+- **Click another company:** The previous detail slides away and the new company pops straight in (resetting scroll to top).
+- **Click the same card again, click `×`, or press `Esc`:** The Inspector pops back away and restores the full-width list.
+
+Running this update with Helium (`xhigh`) plus fresh headless Chrome verification — I'll inspect the before/after screenshots as soon as it finishes.
+
+===== 21 · Assistant =====
+
+Done! The Inspector is now **completely hidden while browsing** and **pops out smoothly into the right pane on click**:
+
+![Clean full-width browse list — no right panel until you click a company](C:\Users\Faizan Parvez\.t3\userdata\providers\antigravity\7be9b928ae8cba283f02640839db79b9ad29c4740201527659e873129d9e1991\antigravity-acp\brain\d6eda516-1173-40ff-914f-2ef4fa16b97f\scratch\v22-desktop-1440-clean-list.png)
+
+![After clicking a company — list shifts left and Inspector pops out on the right with × close button](C:\Users\Faizan Parvez\.t3\userdata\providers\antigravity\7be9b928ae8cba283f02640839db79b9ad29c4740201527659e873129d9e1991\antigravity-acp\brain\d6eda516-1173-40ff-914f-2ef4fa16b97f\scratch\v22-desktop-1440-popout.png)
+
+### How It Works Now
+- **Default browse & search ([App.tsx](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/App.tsx), [CompanyCard.tsx](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/components/CompanyCard.tsx)):** Full-width clean company list with a subtle `Details →` cue on each card — nothing pinned on the right while scanning.
+- **Click any company:** The list shifts cleanly left, the active card gets the `Viewing` pill + soft-plum rail, and the **Inspector pops out into the right pane** with spring physics and a crisp **`×` Close** button ([CompanyInspector.tsx](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/components/CompanyInspector.tsx)).
+- **Click another company:** Smoothly transitions to the newly clicked company and resets scroll to top.
+- **Close back to full list:** Click `×`, click the currently active card again, or press `Esc` (1st `Esc` closes the Inspector without losing your search; 2nd `Esc` clears the search — reflected live in the `Esc close` / `Esc clear` hint in [SearchControls.tsx](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/components/SearchControls.tsx)).
+- **Mobile (`< 1024px`):** Tapping any card opens the smooth bottom sheet cleanly with no duplicate close button.
+
+### Verification
+- `npm run typecheck` — exit `0`
+- `npm test` — **39 / 39 passed**
+- `npm run build` — exit `0`
+- Headless Chrome QA (`1440×900`, `1366×768`, `390×844`) — `0` console/page errors, `0` horizontal overflow, verified open/switch/toggle-close/keyboard flows.
+
+Refresh your local dev server (`npm run dev`) to feel the animation live — and say **"deploy"** whenever you're ready to export the unedited AI chats into `ai-chats/`, commit cleanly, push to GitHub, and ship the live page!
+
+===== 22 · User =====
+
+Clicking on any blank area, the pop-up didn't go away 
+
+And when the list is fully shown, when you click on any company, the pop-up will show up in a jerky way, not in a smooth 60 FPS way. I want it to blend over it. Don't just jerk it. Don't jerk the pop-up on the right side make it more smooth, like a 60 FPS transition.
+
+===== 23 · Assistant =====
+
+Spot-on diagnosis — the jerk happened because switching `<main>` from 1 column to 2 columns forced all 25 cards to reflow their width in a single frame.
+
+I'm switching the desktop Inspector to a **zero-reflow, GPU-composited floating right overlay** (`transform` + `opacity` only on an expo-out curve, blended softly over the right side with a non-blocking gradient scrim) — so the list never snaps or reflows, clicking another card swaps details in 1 click, and clicking **any blank area** smoothly glides the Inspector away. Verifying in headless Chrome now.
+
+===== 24 · Assistant =====
+
+Both are fixed — the Inspector now **blends smoothly over the right side at 60 FPS with zero list reflow**, and **clicking any blank area dismisses it**:
+
+![Floating 60 FPS blending right-side Inspector over stable full-width list](C:\Users\Faizan Parvez\.t3\userdata\providers\antigravity\7be9b928ae8cba283f02640839db79b9ad29c4740201527659e873129d9e1991\antigravity-acp\brain\d6eda516-1173-40ff-914f-2ef4fa16b97f\scratch\v23-desktop-1440-overlay.png)
+
+### What Changed
+- **Zero-reflow 60 FPS GPU glide ([App.tsx](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/App.tsx), [CompanyInspector.tsx](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/components/CompanyInspector.tsx)):**
+  - Locked `<main>` permanently to full width (`1232px` cards never resize or reflow when opening/closing).
+  - The desktop Inspector floats as a `fixed` right-side sheet (`will-change-transform`) gliding purely on GPU `transform` + `opacity` (`0.28s` expo-out curve `[0.22, 1, 0.36, 1]`), paired with a soft non-blocking right-edge gradient scrim so it blends naturally over the page while keeping cards on the left 1-click clickable.
+  - Because it spans full viewport height (`top-4 bottom-4`), even **Similar names** fits cleanly in view alongside the CIN Breakdown, Capital Rank bar, and Incorporation timeline.
+- **Click any blank area to dismiss ([App.tsx](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/App.tsx), [CompanyCard.tsx](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/components/CompanyCard.tsx), [CompareBar.tsx](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/components/CompareBar.tsx)):**
+  - Clicking left/right margins, gaps between cards, empty toolbar/header/footer space smoothly closes the Inspector without stealing focus.
+  - Clicking another company card swaps straight to that company in 1 click (with `scrollTop = 0`), while clicking inside the Inspector or Compare bar keeps it open.
+
+### Verification
+- `npm run typecheck`, `npm test` (**39/39 passed**), and `npm run build` — all exited `0`.
+- Headless Chrome QA (`1440×900`, `1366×768`, `390×844`) — **21/21 checks passed**, `0` console/page errors, `0` horizontal overflow, confirmed `cardWidth` stayed locked (`1232px` → `1232px`) and blank-area dismissal worked across margins, card gaps, and toolbar whitespace.
+
+Try it out on your local dev server (`npm run dev`) — and just say **"deploy"** when you're ready to commit cleanly, export the unedited AI chats into `ai-chats/`, push to GitHub, and deploy live!
+
+===== 25 · User =====
+
+https://www.ui-skills.com/skills/ibelick
+
+Explore all the skill files in this URL only don't look up any other skill apart from IBELICK skills and based on that review this requirement [Company search _ FileSure.pdf](t3-context://v1/file/file_89a53044-f6d1-4430-b261-891b8baa2618) 
+
+and revamp my whole product because currently I think it is too complex and I give it a rating of 3 out of 10 based on the requirements we have I want you push this to 8.5 out of 10 you are free to change every decision we have made till now
+
+===== 26 · Assistant =====
+
+I’ll check the FileSure brief against the ibelick collection, then rebuild around the decisions someone needs to make to identify the right company. I’ll test the result on desktop and mobile.
+
+===== 27 · Assistant =====
+
+I reviewed all 16 entries in the [ibelick collection](https://www.ui-skills.com/skills/ibelick). The brief asks people to find a company and tell similar records apart. The current UI makes them interpret a dashboard first. I’ll remove the timing readout, status chart and ranking graphics, and put the identifying details directly in the results.
+
+===== 28 · Assistant =====
+
+The redesign is underway. I’m using the FileSure brief and all 16 ibelick skill files as the basis for a simpler, search-first experience.
+
+The priority is **helping someone find the right company confidently**, without making them learn a dashboard. I’ll review the finished interface and verify the desktop and mobile experience before calling it complete.
+
+===== 29 · User =====
+
+For this specific task why don't you only use 6.3 Astra?
+
+===== 30 · Assistant =====
+
+I used Helium for implementation because your earlier instructions allowed it for repetitive work. I’ll stop that delegation now and use only GPT-6.3 Astra at medium reasoning for the rest of this task.
+
+===== 31 · Assistant =====
+
+Helium had already changed some components before I stopped it. I’ll finish the incomplete pieces myself, then test against the CSV, including the two active Telangana companies that share the same name.
+
+===== 32 · Assistant =====
+
+I initially used Helium because your earlier instructions allowed it for repetitive implementation. I stopped that delegation and completed the redesign and verification myself using **GPT-6.3 Astra**. I'll keep this task Astra-only going forward.
+
+## FileSure redesign
+
+I removed the dashboard-style complexity and focused on the recruiter's actual requirements.
+
+- Cleaner, search-first interface with a single blue accent.
+- Immediately accessible state and status filters.
+- Aligned company records with distinguishing CIN digits.
+- On-demand company details and side-by-side comparison.
+- Clearer spelling corrections and empty-state recovery.
+
+### Desktop walkthrough
+
+![FileSure redesigned search and comparison](C:/Users/Faizan Parvez/.factory/temp/capture/filesure-dba98392/compare.mp4)
+
+### Mobile comparison
+
+![Mobile company comparison](C:/Users/Faizan Parvez/.factory/temp/capture/filesure-dba98392/compare-390.png)
+
+**Verification:** 39/39 tests passed, production build succeeded, and browser checks passed at five screen widths from 360px to 1366px.
+
+Run `npm run dev` inside the project to review it locally. Nothing has been deployed.
+
+===== 33 · Assistant =====
+
+
+
+The local preview server was intentionally stopped after verification. All checks passed.
+
+===== 34 · User =====
+
+It looks simple now, simple to look at, but it doesn't exceed my expectation. It is currently looking 5.5 out of 10 go to the company's website as per the PDF so you can imagine the kind of look it has
+
+===== 35 · Assistant =====
+
+I’ll look at FileSure’s public site and compare it with the current search page before changing the design.
+
+===== 36 · Assistant =====
+
+[FileSure’s homepage](https://www.filesure.in/) uses Geist, navy headings with a plum accent, a faint cross pattern and a framed search box. Our blue version missed those cues. I’ll bring them into a shorter search area so the first few companies still fit on a laptop screen.
+
+===== 37 · Assistant =====
+
+I visited [FileSure’s actual website](https://www.filesure.in/) and redesigned our search page around its visual identity.
+
+The previous version was functional but looked like an unrelated application. This version feels more like a product within FileSure.
+
+### New desktop design
+
+![FileSure desktop redesign](C:/Users/Faizan Parvez/.factory/temp/capture/filesure-plum-63/start-1366.png)
+
+### Mobile design
+
+![FileSure mobile redesign](C:/Users/Faizan Parvez/.factory/temp/capture/filesure-plum-63/start-360.png)
+
+### Interactive walkthrough
+
+![Search and company comparison](C:/Users/Faizan Parvez/.factory/temp/capture/filesure-plum-63/search.mp4)
+
+### What changed
+
+- **Typography:** Geist, matching FileSure's website.
+- **Brand identity:** Navy headings, plum accents and subtle cross-pattern backgrounds.
+- **Search:** Centered search box with integrated state and status filters.
+- **Results:** Improved spacing, typography and highlighting of distinguishing company numbers.
+- **Simplicity:** No unnecessary dashboards, analytics or decorative features.
+
+**Verified:** 39/39 tests passed, production build succeeded, and browser checks passed across five screen sizes.
+
+I've kept everything local and used only GPT-6.3 Astra for this revision.
+
+===== 38 · User =====
+
+DRop-down is terrible , FIX this for ALL places 
+
+![image.png](t3-context://v1/image/image_16b13730-d75f-48fe-9f8d-5608fbfd3d4d) 
+
+I think the table can be much better than this
+
+===== 39 · Assistant =====
+
+I’ll replace every dropdown, including sort and comparison, with one consistent control. I’ll also rework the table so company names, numbers, capital and status are easier to scan across rows.
+
+===== 40 · Assistant =====
+
+I reproduced the pink native menu in Chrome. State, status, sort and comparison all use the same browser-controlled picker. I’ll replace it with a shared menu that shows the current choice, supports keyboard navigation and stays within the viewport. The table will get aligned columns, a sticky header and clearer status labels.
+
+===== 41 · Assistant =====
+
+All four menus passed mouse, touch and keyboard checks across six screen widths, including 320px. I also verified that Escape closes the comparison menu first and leaves the company details open. I’ll capture the finished flow now.
+
+===== 42 · Assistant =====
+
+Fixed **all four dropdowns** and redesigned the results table.
+
+### New dropdowns
+
+![Redesigned dropdown](C:/Users/Faizan Parvez/.factory/temp/capture/fs-menu-a63/state-filter-1366.png)
+
+- Custom rounded menus with subtle shadows.
+- Selected-option checkmarks and live company counts.
+- Consistent styling across State, Status, Sort and Compare.
+- Keyboard navigation and touch support.
+
+### Redesigned table
+
+![Improved results table](C:/Users/Faizan Parvez/.factory/temp/capture/fs-menu-a63/table-1366.png)
+
+- Sticky column headers and rounded table borders.
+- Better column alignment and consistent typography.
+- Colour-coded status pills.
+- Clearer CIN differentiation and responsive mobile cards.
+
+### Walkthrough
+
+![Dropdown interactions](C:/Users/Faizan Parvez/.factory/temp/capture/fs-menu-a63/menus.mp4)
+
+**Verified:** 39/39 tests passed, production build succeeded, and browser checks passed across six screen widths from 320px to 1366px. The build reported a non-blocking bundle-size warning.
+
+Refresh your local development server to try it.
+
+===== 43 · User =====
+
+When I click on the dropdown, the page shifts a little left 
+
+![image.png](t3-context://v1/image/image_30976431-7fb2-4a2b-b92b-1b7a069bf806) 
+
+Why are there two scroll bars on the right?
+
+===== 44 · Assistant =====
+
+The outer scrollbar belongs to the results page. The inner one belongs to the company details panel, which scrolls independently. I’ll reproduce the shift with Windows-style scrollbars enabled, then check that both the results and comparison stay usable after the fix.
+
+===== 45 · Assistant =====
+
+I measured a 7.5px left shift in all four menus. The page already reserved 15px for the scrollbar, and the dropdown added another 15px of margin. I’ll remove that extra margin and pause page scrolling while details are open, so only the panel scrolls.
+
+===== 46 · Assistant =====
+
+Fixed both issues.
+
+- **Dropdown shift:** The dropdown was adding an unnecessary 15px margin. All four dropdowns now open with **0px horizontal shift**.
+- **Double scrollbars:** The page and company details panel were scrolling independently. Now only the details panel scrolls while open, using a thinner scrollbar. Closing it restores the page’s original scroll position.
+
+![Verified dropdown and scrollbar fixes](C:/Users/Faizan Parvez/.factory/temp/capture/fs-gutter-63/stable.mp4)
+
+Verified all 20 dropdown and viewport combinations across desktop and mobile. Production build and typecheck passed.
+
+===== 47 · User =====
+
+What do you think? This qualifies as a nice experience based on the criteria I have given you? And what do you think they would be expecting if they type this?
+
+===== 48 · Assistant =====
+
+**No. This is a poor search experience, and it's exactly the kind of edge case a recruiter might test.**
+
+Typing `a` returns zero companies, even though we have companies named Aarohan Agro, Aarohan Chemicals and Aarohan Electricals.
+
+Worse, we're asking the user to check their spelling when they haven't even finished typing.
+
+### What FileSure would likely expect
+
+| User input | Expected behaviour |
+|---|---|
+| Empty | Browse all 600 companies |
+| `a` | Companies beginning with A |
+| `aa` | Narrow down to Aarohan and other matching names |
+| `aar` | Show relevant matches with **Aar** highlighted |
+| `aarohn` | Recognise the spelling mistake and suggest Aarohan |
+| `agro` | Find companies containing Agro |
+| `U164` | Find matching company numbers |
+| `xyzabc` | Helpful no-results state with recovery options |
+
+### What I would recommend
+
+1. **Progressive search:** Start matching from the first character.
+2. **Predictive suggestions:** Show relevant company suggestions beneath the search input as the user types.
+3. **Intelligent ranking:** Prioritise names beginning with the query over names containing it.
+4. **Inline highlighting:** Highlight only the matching portion of each company name.
+5. **Contextual empty states:** Never treat an incomplete query as a spelling mistake.
+6. **Hide irrelevant controls:** There's no reason to show sorting when there are zero results.
+
+### Why this matters for the assignment
+
+The PDF explicitly says:
+
+> People rarely type a company’s name the way it’s registered. Build a search page over our list of 600 made-up companies that finds the right one anyway.
+
+The recruiter is evaluating **search intelligence and user experience**, not just visual design.
+
+We have spent considerable effort refining the interface, but this screenshot exposes a more fundamental problem with the search behaviour.
+
+**My recommendation is to prioritise a comprehensive search UX audit before doing any more visual polishing.** We should test the application like a first-time user who remembers only fragments of a company's identity, rather than someone who already knows what to search for.
+
+===== 49 · User =====
+
+Then fix it for the best possible UX in the world
+
+===== 50 · Assistant =====
+
+I’ll reproduce the `a` search first, then check the whole typing sequence so results narrow naturally, useful suggestions appear early, and the page only says “no matches” when that’s actually true.
+
+===== 51 · Assistant =====
+
+I reproduced the issue. `a` returned zero even though 17 current names and two former names start with A. The same gap appeared at `Aarohan a`, `U1` and `U16`. I’ll fix those in the search engine and put clickable completions below the field, where they won’t cover the results.
+
+===== 52 · Assistant =====
+
+The new tests caught a subtle problem: in “Aarohan Agro,” typing `a` highlighted **Agro** because the matcher preferred the shorter word. It now highlights the first **A** in Aarohan. All 45 tests pass, including a check that every current and former name stays findable at each keystroke. I’ll verify the visible results and suggestions on desktop and mobile now.
+
+===== 53 · Assistant =====
+
+Fixed the search experience from the first keystroke.
+
+### How it works now
+
+| Input | New behaviour |
+|---|---|
+| `a` | 19 matching companies instead of zero |
+| `aar` | Highlights only **Aar** in Aarohan |
+| `aarohan a` | Narrows results to Aarohan Agro |
+| `aarohn` | Offers a clickable spelling correction |
+| `U1` | Immediately starts matching CIN prefixes |
+| `xyzabc` | Helpful recovery without irrelevant sorting controls |
+
+### See it in action
+
+![Progressive search walkthrough](C:/Users/Faizan Parvez/.factory/temp/capture/fs-progress-63/typing.mp4)
+
+### Mobile experience
+
+![Mobile progressive search](C:/Users/Faizan Parvez/.factory/temp/capture/fs-progress-63/initial-360.png)
+
+I also added predictive suggestions, improved relevance ranking and removed misleading spelling warnings for incomplete queries.
+
+**Verification:** 45/45 tests passed, including testing every current and former company name at every keystroke. Browser checks passed across five screen widths. Production build and typecheck passed, with the existing bundle-size warning.
+
+Refresh your local server and try searching naturally, one character at a time.
+
+===== 54 · User =====
+
+Do you think that such a suggestion should be shown at the bottom? Also why is it on the left side instead of center?
+
+===== 55 · Assistant =====
+
+No. This is a UX inconsistency that I overlooked.
+
+The suggestion is left-aligned because it's rendered inside the results container rather than the centered search component.
+
+**What I would change:**
+
+- **Directly below the search bar:** Show a centered, clickable **Did you mean “Harbourly”?**
+- **Automatically display closely matching companies** when confidence is high, without requiring another click.
+- **Preserve the original query** so users can correct it themselves.
+- **Reserve the empty state for genuinely unrelated searches**, with centered guidance and a clear recovery action.
+
+For your example, the experience should look like this:
+
+> **Find the right company.**
+>
+> 🔍 haborly
+>
+> Showing results for **Harbourly**  
+> Search instead for *“haborly”*
+
+Followed immediately by matching companies.
+
+The principle is simple: **if we already know what the user probably meant, why make them search twice?**
+
+Especially for FileSure, where handling misspellings is explicitly part of the assessment, this should be a standout feature rather than an afterthought.
+
+===== 56 · User =====
+
+Fix it and all the possible errors there can be. Fix all of them
+
+===== 57 · Assistant =====
+
+I’ll reproduce `haborly`, then fix the correction flow and check related cases: ambiguous spellings, former names, filters, and searches with genuinely no matches.
+
+===== 58 · Assistant =====
+
+I confirmed `haborly` showed no results even though `Harbourly` finds 34 records. I also found that the old suggestion for `haborly trading` dropped “trading.” I’ll keep the full query intact, show strong corrections immediately, and leave uncertain suggestions for the user to choose.
+
+===== 59 · Assistant =====
+
+`haborly` now shows 34 records immediately, including seven former-name matches. I verified that the original spelling stays in the box, the opt-out survives a reload, and a weaker guess like `haborli` stays a suggestion rather than changing the search.
+
+===== 60 · Assistant =====
+
+Fixed the reported issue and improved the broader search recovery experience.
+
+### New search behaviour
+
+| Input | Experience |
+|---|---|
+| `haborly` | Automatically displays 34 Harbourly results |
+| `haborly trading` | Corrects the spelling while preserving Trading |
+| `haborli` | Offers a suggestion rather than guessing |
+| `xyzabc` | Centered, helpful no-results message |
+| Conflicting filters | Clear filters without losing the search |
+
+### Desktop
+
+![Corrected search experience](C:/Users/Faizan Parvez/.factory/temp/capture/fs-correct-63/corrected-1366.png)
+
+### Mobile
+
+![Mobile search experience](C:/Users/Faizan Parvez/.factory/temp/capture/fs-correct-63/corrected-390.png)
+
+### Interactive walkthrough
+
+![Search correction walkthrough](C:/Users/Faizan Parvez/.factory/temp/capture/fs-correct-63/correction.mp4)
+
+Users can now accept a correction or search using their original spelling. Suggestions appear directly beneath the search bar, and empty states are centered consistently.
+
+**Verification:** 50/50 automated tests passed, production build and typecheck passed, and browser checks passed across five screen widths. The existing bundle-size warning remains.
+
+Everything is local. Nothing has been deployed.
+
+===== 61 · User =====
+
+Focus state is not looking good fix it for all places
+
+===== 62 · Assistant =====
+
+I’ll reproduce the overlapping outlines in your screenshot, then check focus across the search box, menus, result rows and details panel. I’ll keep keyboard focus visible without making mouse clicks leave an extra border.
+
+===== 63 · Assistant =====
+
+I confirmed the cause: tabbing to “All states” highlighted the entire form and drew a square outline around the filter. I’ll make the form highlight follow the text input only, and give each other control a single rounded focus indicator.
+
+===== 64 · Assistant =====
+
+I found one more case: after a mouse selection, Chrome kept the keyboard outline on the dropdown. I’ll make that distinction explicit and verify that Escape still brings the keyboard indicator back.
+
+===== 65 · Assistant =====
+
+Fixed focus styling across the application.
+
+- Removed overlapping borders and sharp rectangular outlines.
+- Added consistent rounded focus indicators.
+- Mouse selections no longer leave unnecessary keyboard outlines.
+- Keyboard navigation highlights the entire company row.
+- Improved focus restoration when closing dropdowns and company details.
+
+![Updated focus states walkthrough](C:/Users/Faizan Parvez/.factory/temp/capture/fs-focus-63/keyboard.mp4)
+
+**Verified:** Production build, typecheck and focus interactions passed at 320px, 390px, 1024px and 1366px.
+
+===== 66 · User =====
+
+deploy it according to pdf requirement. github pages is best, also everything else in pdf
+
+===== 67 · Assistant =====
+
+I’ll check the PDF’s submission requirements, verify the local app, then publish it on GitHub Pages and check the live link.
+
+===== 68 · Assistant =====
+
+I found the assignment in Downloads. I’m using the PDF skill to check the exact deliverables and submission instructions.
+
+===== 69 · Assistant =====
+
+The PDF requires a public site, public repository, unedited AI chats and a video under 10 minutes showing your screen, face and voice. I found the main chat and 11 related agent conversations. I’ll export those and prepare a recording outline. The video needs your own recording before submission.
+
+===== 70 · Assistant =====
+
+All 50 tests and typechecking passed. I also tested the production build under the GitHub Pages path at desktop and phone widths. Both handled typo correction, former names, CIN lookup, reloads and empty results without browser errors.

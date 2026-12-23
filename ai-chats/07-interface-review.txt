@@ -1,0 +1,46 @@
+===== 1 · User =====
+
+Act as the review sub-agent for this task.
+
+Read-only advisory pass only. Do not edit files, crawl the repo, run builds, or spawn subagents.
+
+Context: We are refining our V2 FileSure Company Search workbench (Vite + React 19 + TS + Tailwind v4 + motion/react). The user tested locally and caught two real bugs + asked to refine the frontend further from ~8/10 to 9.5/10 while keeping the codebase clean for a DevOps engineer to explain and edit live.
+
+Bugs found by user:
+1. Clicking the FileSure logo/name in Header does nothing (expected: reset search, filters, sort, URL, scroll to top, and return to home/browse state).
+2. Right desktop Inspector pane stayed scrolled past its header when searching a CIN (cutting off the company name, status, and former-name banner) and showed a clunky native Windows scrollbar with arrows.
+
+Our draft V2.1 refinement plan:
+1. Header: Make `[F] FileSure` an accessible button/link calling `onResetHome()` (clears query, filters, sort, URL immediately, closes drawer/compare dialog, scrolls window & inspector to top).
+2. CompanyInspector layout fix: Split into `flex flex-col overflow-hidden` with a **pinned compact header** (Name, Status, Entity, clickable `RoC {state}` filter pill, Copy CIN, Copy summary, Compare) and an independent scrollable body below with sleek custom `.thin-scrollbar` CSS (6px translucent thumb, no Windows arrows). Reset body `scrollTop = 0` whenever `company.company_number` OR `response` changes (even if the same company appears in a new search!).
+3. Tighter Command Band vertical rhythm (~20-25% shorter so on 1366x768 & 1440x800 laptops both the results list AND full Inspector are visible above the fold), plus subtle top-center radial plum/indigo ambient lighting sheen on `#0B1120` (no neon slop) and slightly higher readability (`opacity-55`) for 0% disabled status pills.
+4. Interactive CIN Breakdown tiles: Add tiny micro-labels (`LIST`, `NIC`, `STATE`, `YEAR`, `TYPE`, `REG NO`) inside each tile above the monospace code so segments self-explain even before hovering, plus `Search all N` quick-pivot next to `Similar names` and clickable `RoC {state}` filter pill in Inspector.
+5. CompanyCard tactile polish: Subtle active soft-plum tint (`bg-[#FCF9FE]`), `4px` left plum rail, subtle hover elevation; add inline `Reset` link in `ResultsToolbar` when searching/filtering.
+
+Return a concise response (<250 words) with:
+1. Any blind spots or UX/accessibility/mobile traps in this V2.1 refinement plan (especially pinned Inspector header height on shorter 768px laptops, `AnimatePresence` + scroll reset timing, and CIN tile micro-label widths on 360px phones).
+2. 1-2 highest-leverage visual/interactive polish touches we haven't thought of that make recruiters say "wow, real craft".
+3. Tight 5-point acceptance checklist for the Helium implementation worker.
+
+===== 2 · Assistant =====
+
+### Blind spots
+
+- **Pinned header** can consume half the Inspector at 768px height. Keep identity and status pinned, move secondary actions into a compact row, and keep the former-name banner first in the body. Apply `min-h-0` throughout the flex chain.
+- **Scroll reset** should target a persistent scroll container outside `AnimatePresence`. Use `useLayoutEffect` keyed by CIN and committed search revision. Raw `response` identity risks resetting scroll on incidental refetches.
+- **360px phones** need a `3×2` CIN grid with `min-w-0`. Spell out cryptic labels through accessible descriptions. Preserve keyboard access to interactive tiles.
+- **Home reset** must cancel pending debounced searches and prevent stale responses from restoring previous results.
+- **Scrollbar** styling needs Firefox and forced-colors fallbacks. Check disabled-pill contrast against the actual background.
+
+### Two high-impact touches
+
+1. Highlight the exact matched substring in result names and CINs, including former-name matches. This makes search relevance immediately legible.
+2. Give copy actions a brief inline checkmark and “Copied” confirmation with an `aria-live` announcement. Respect reduced motion.
+
+### Acceptance checklist
+
+- [ ] Logo resets all state, URL, overlays and scroll, including during pending searches.
+- [ ] At 1366×768 and 1440×800, Inspector identity and meaningful body content remain visible.
+- [ ] Different-company and same-company searches reset scroll without animation flashes.
+- [ ] At 360px, CIN tiles, actions and drawer fit without horizontal overflow.
+- [ ] Keyboard navigation, focus restoration, reduced motion, scrollbar fallbacks and filter pivots work correctly.

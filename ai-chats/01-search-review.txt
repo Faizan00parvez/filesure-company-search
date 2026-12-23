@@ -1,0 +1,56 @@
+===== 1 · User =====
+
+Act as the review sub-agent for this task.
+
+Read-only advisory pass only. Do not edit files, crawl the repo, run builds, or spawn subagents.
+
+Context: We are building a take-home "Company search" page for FileSure (filesure.in — Indian MCA company registry used by CAs, lawyers, and business owners). The candidate is a DevOps & Cloud Engineer (not a full-stack specialist) who must explain the entire codebase cleanly in a 10-min video AND modify it live in a 30-min follow-up interview.
+
+Dataset facts (600 companies in CSV):
+- Columns: company_number (21-char Indian CIN, all start with U, 506 PTC / 94 PLC), name, old_name (90 rows; 35 use "Pvt Ltd" abbreviation; 30 old_names are identical to another company's current name), state (10 states), incorporated (1985–2024), status (Active 339, Amalgamated 91, Strike Off 85, Under Liquidation 85), paid_up_capital_inr (200k–49.9M INR).
+- 132 exact duplicate company names & 177 near-twin families (e.g. 5 companies named "Manthan Logistics Private Limited", including TWO Active companies in Telangana differing only by CIN, incorporation date, paid-up capital, and old_name).
+- 25 brand roots (Aarohan, Bluepeak, Chandika, Devgiri, Everline, Falconry, Girnar, Harbourly, Indrayani, Jaldhara, Kaveriya, Lotusfield, Manthan, Nilgirica, Orchidale, Parvatiya, Quillon, Rangoliya, Sahyadriya, Tarangini, Udayan, Vasundhra, Westbrooke, Yashodeep, Zephyrus) + 12 sector words (Agro, Chemicals, Electricals, Foods, Healthcare, Infra, Logistics, Packaging, Software, Steels, Textiles, Trading) + optional "(India)" / "India" + "Private Limited" / "Limited".
+
+Draft Architecture:
+- Stack: Vite + React + TypeScript + Tailwind CSS v4 + Vitest + GitHub Actions CI. Static SPA (~10 clean source files total).
+- Search engine (src/lib/search.ts):
+  1. Long-input handling: warn on >160 chars, auto-extract 21-char CIN if embedded in pasted text, otherwise gracefully prompt to shorten.
+  2. Normalization: lowercase, strip punctuation/parens, canonicalize legal suffixes (pvt->private, ltd->limited), handle split compound brands ("blue peak" -> "bluepeak", "lotus field" -> "lotusfield", "ever line" -> "everline", "west brooke" -> "westbrooke").
+  3. Scoring tiers: Exact CIN (1000) > Partial CIN / last-6-digits (900) > Fuzzy CIN dist<=2 + OCR O/0, I/1 (820) > Exact/core current name (800) > Exact/core old name (740) > Token prefix/substring/Damerau-Levenshtein fuzzy on current name vs old name.
+  4. Return matchReason (exact_cin, partial_cin, fuzzy_cin, exact_name, fuzzy_name, old_name, fuzzy_old_name), matchedTokens for UI highlighting, nearTwinCount, unfilteredMatchCount + dynamic state/status facet counts, and "Did you mean?" suggestions on 0 matches.
+
+Return a concise response (<350 words) with:
+1. Top blind spots or subtle ranking bugs in this search/UX design (especially around legal stop-words, typo thresholds, near-twins, and old_name collisions).
+2. Sharper, simpler alternatives that keep the code easy for a DevOps engineer to understand and modify live.
+3. A tight 6-point acceptance checklist for src/lib/search.ts and its Vitest suite.
+
+===== 2 · Assistant =====
+
+## 1. Biggest blind spots
+
+- **Legal suffixes:** Stripping `Private Limited` makes private and public companies indistinguishable. Preserve full-name equality as the strongest name match. Treat `India` as meaningful.
+- **Old-name collisions:** An exact former name deserves visibility alongside current-name matches. Label it explicitly with the former name. Never merge records by name.
+- **Fuzzy overreach:** Two edits on short tokens creates noisy results. Unrestricted substring matching also makes `ag` match `packaging`.
+- **CIN ambiguity:** Last-six-digit matches can cross states. Restrict fuzzy CIN matching to near-complete identifiers and apply OCR substitutions only in appropriate character positions.
+- **Near-twins:** State and status alone cannot distinguish the two Active Telangana companies. Always display CIN, incorporation date, and capital.
+- **Facet counts:** Applying all filters before counting makes alternative filter options misleading.
+
+## 2. Simpler architecture
+
+- Precompute normalized full names, core names, former names, and CIN once during CSV loading.
+- Replace arbitrary numeric scores with ordered match categories and deterministic tie-breakers.
+- Use whitespace-free comparison for compound brands instead of maintaining a brand dictionary.
+- Require every meaningful query token to match within the same name field. Allow zero edits for ≤3 characters, one for 4–7, two for ≥8.
+- Group near-twins by normalized core name, retaining `India`. Calculate family sizes once across the dataset.
+- Reuse the existing fuzzy matcher for suggestions. Distinguish zero search matches from zero filtered matches.
+
+**Interview advantage:** A linear scan over 600 preprocessed records is sufficient. Skip indexing, debouncing, and elaborate scoring until measurements justify them.
+
+## 3. Six-point acceptance checklist
+
+- [ ] Exact, partial, pasted, and mistyped CIN queries behave predictably.
+- [ ] Case, punctuation, abbreviations, compound spacing, and explicit legal suffixes work correctly.
+- [ ] Short-token false positives are prevented and transpositions are supported.
+- [ ] All five Manthan Logistics records survive, with deterministic ordering and unique CIN identity.
+- [ ] Current/former-name collisions retain both companies with accurate match reasons.
+- [ ] Empty, punctuation-only, oversized, unmatched, and filtered queries return consistent results, suggestions, and self-excluding facet counts.

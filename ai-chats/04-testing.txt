@@ -1,0 +1,71 @@
+===== 1 · User =====
+
+Act as the test sub-agent for this task.
+
+You are running Step 4 (final QA verification, small polish fixes if any real issues appear, and writing `README.md`) in `C:\Users\Faizan Parvez\Desktop\Projects\Self\filesure-company-search`.
+Stay strictly scoped. Do not spawn subagents or call delegate_task. Do not deploy or push to GitHub.
+
+## Tasks
+1. **Adversarial Search & Edge-Case QA (add/verify tests in `src/lib/search.test.ts`):**
+   Verify these additional real-world recruiter test cases pass (add tests to `src/lib/search.test.ts` if not already covered, and fix any subtle edge bug only if a genuine failure is found):
+   - `"Sahiadri"` / `"Sahyadri"` -> finds `Sahyadriya` companies
+   - `"Kaveri Trading"` -> finds `Kaveriya Trading` companies
+   - `"Nilgiri"` and `"Nilgirika"` -> finds `Nilgirica` companies
+   - `"Rangolia"` -> finds `Rangoliya` companies
+   - `"Blue peak software"` -> finds `Bluepeak Software` companies
+   - `"U16488-TG-1997-PTC-100685"` (hyphenated CIN) -> exact CIN match
+   - `"100000"` (last 6 digits of first company) -> partial CIN match for `Chandika Textiles Private Limited`
+   - 1,000-character pasted string without CIN -> returns safe `long_query_truncated` notice, completes in <50ms, no throw
+   - 500-character pasted invoice containing `U91543WB1991PTC100411` -> extracts CIN and finds `Quillon Agro India Private Limited`
+   - Filter-conflict test with BOTH state + status active where clearing filters recovers matches, and where switching state via `stateFacets` recovers matches.
+
+2. **Mobile & Edge-State Visual/Layout Check (360px, 390px, 1440px):**
+   - Check `CompanyCard.tsx` with the longest state name (`Uttar Pradesh`) + 21-char CIN at `360px` and `390px` width. If the 2-column grid looks cramped at `360px–390px` with `Uttar Pradesh` + `Private` badge, make a tiny clean tweak (e.g., `max-[419px]:grid-cols-1` or giving CIN `col-span-2 sm:col-span-1` on mobile so CIN has breathing room and State/Incorporated/Capital never crowd!). Check visually before deciding — only touch CSS if it genuinely improves mobile readability.
+   - Check the production bundle (`npm run build`) via `vite preview` or Playwright if available, verifying 0 console errors, 0 horizontal overflow on 390px and 1440px across: empty state, `Manthan Logistics`, `Everline Foods Pvt Ltd`, `Vasundhara Steels`, filter conflict (`Everline Foods Pvt Ltd` + `Maharashtra`), gibberish (`xyzqwerty`), and 400-char paste. Make sure any preview server you start is cleanly stopped before finishing!
+
+3. **Write a crisp, authentic `README.md`** at `C:\Users\Faizan Parvez\Desktop\Projects\Self\filesure-company-search\README.md`:
+   - Clear, concise engineering README (NO marketing fluff, NO AI-slop emojis, NO mention of AI attribution/co-authoring).
+   - Sections:
+     - Overview & Features (name/old-name/CIN search, typo tolerance, near-twin disambiguation, CIN breakdown drawer, side-by-side compare, self-excluding state/status facets, graceful empty/long/wrong input handling)
+     - Search Engine Architecture (ordered match tiers, length-gated Damerau-Levenshtein + phonetic folding, whitespace-free compound matching, position-aware CIN OCR repair, why a linear scan over 600 pre-indexed records beats heavy indexing here)
+     - Project Structure (clean tree)
+     - Local Development, Testing & CI (`npm install`, `npm run dev`, `npm test`, `npm run typecheck`, `npm run build`, GitHub Actions workflow)
+     - Deployment (static SPA ready for Vercel / Cloudflare Pages / GitHub Pages)
+
+4. **Initialize Git cleanly** inside `C:\Users\Faizan Parvez\Desktop\Projects\Self\filesure-company-search` (if not already a git repo) and confirm `git status` shows a clean workspace (no stray temp files, screenshots, or build logs inside the repo). Do NOT make commits with AI attribution or push to any remote.
+
+5. **Final Verification:**
+   Run `npm run typecheck`, `npm test`, and `npm run build` — all 3 must pass with exit code 0. Report exact test counts, any polish fix made, and browser QA findings concisely.
+
+===== 2 · Assistant =====
+
+Re-running headless Chrome QA against the rebuilt `dist/` bundle to verify the updated mobile card layout across `360px`, `390px`, and `1440px`.
+
+===== 3 · Assistant =====
+
+
+
+Step 4 QA verification, polish fixes, `README.md`, and local Git initialization are complete in `C:\Users\Faizan Parvez\Desktop\Projects\Self\filesure-company-search`.
+
+### 1. Adversarial Search & Edge-Case QA
+Added 6 new tests to [search.test.ts](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/lib/search.test.ts) covering all requested cases:
+- **Found & fixed a real matching edge case:** `"Sahiadri"` originally returned `0` matches for `Sahyadriya` (Damerau-Levenshtein distance `3`, above the length-8 cap of `2`). Updated [phoneticFold](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/lib/search.ts#L106-L108) to also fold `y -> i` alongside `ph -> f`, bringing `"Sahiadri"` vs `Sahyadriya` within distance `2` and matching only `Sahyadriya` records.
+- Verified `"Sahyadri"`, `"Kaveri Trading"`, `"Nilgiri"` / `"Nilgirika"`, `"Rangolia"`, `"Blue peak software"`, `"U16488-TG-1997-PTC-100685"`, `"100000"` (`Chandika Textiles Private Limited`), 500-char invoice CIN extraction (`U91543WB1991PTC100411` -> `Quillon Agro India Private Limited`), 1,000-char non-CIN truncation (`long_query_truncated` in `<50ms`), and dual state+status filter-conflict recovery via clearing and switching `stateFacets` (`Manthan Logistics` with `Maharashtra` + `Active` -> `0` matches, `stateFacets` returns `Telangana (2)`, `Karnataka (1)`, `Rajasthan (1)`).
+
+### 2. Mobile & Edge-State Browser QA (`360px`, `390px`, `1440px`)
+Ran headless Chrome via CDP against `vite preview` serving the production `dist/` bundle (screenshots and helper script were written strictly to the scratch dir, not the repo):
+- **Polish fix in [CompanyCard.tsx](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/components/CompanyCard.tsx#L81-L98):** On `360px` and `390px`, `grid-cols-[auto_minmax(0,1fr)]` gave `CIN` `183px` and squeezed `State (RoC)` to `95px` (`360px`) / `125px` (`390px`), wrapping the `Private` badge below `Uttar Pradesh` and `Rajasthan`. Changed the mobile grid to `grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]` (keeping `max-[359px]:grid-cols-1`) and gave `CIN` and `State (RoC)` `col-span-2 max-[359px]:col-span-1 sm:col-span-1`. Desktop `sm:` 4-column alignment is unchanged.
+- **Re-verified after rebuild:**
+  - `0` console errors, `0` uncaught exceptions.
+  - `0` horizontal overflow (`scrollWidth <= innerWidth` and no overflowing `<article>`) at `360x780` (`100000` / `Uttar Pradesh`, `Manthan Logistics`), `390x844`, and `1440x900` across empty state, `100000`, `Manthan Logistics`, `Everline Foods Pvt Ltd`, `Vasundhara Steels`, filter conflict (`Everline Foods Pvt Ltd` + `Maharashtra`), gibberish (`xyzqwerty`), and a 400-character paste.
+  - Confirmed `vite preview` and Chrome exited cleanly (`4173` not listening; only `9229` transiently in `TimeWait` PID `0`).
+
+### 3. Documentation & Git Status
+- Wrote [README.md](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/README.md) covering Overview & Features, Search Engine Architecture (11 ordered match tiers, Damerau-Levenshtein + `ph->f`/`y->i` phonetic folding, compound token joining, position-aware CIN OCR repair, and rationale for linear scan over 600 pre-indexed records), Project Structure, Local Development/Testing/CI, and static SPA deployment.
+- Initialized Git on branch `main` inside `C:\Users\Faizan Parvez\Desktop\Projects\Self\filesure-company-search` (no commits or pushes). `git status --short` shows only project sources/config (`dist/` and `node_modules/` ignored; no stray logs or screenshots).
+
+### 4. Final Verification
+All three commands exited with code `0` after the final edits:
+- `npm run typecheck` — passed (`tsc --noEmit`)
+- `npm test` — `1 passed (1)`, **`39 passed (39)`** in [search.test.ts](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/lib/search.test.ts) (`562ms`)
+- `npm run build` — passed (`dist/index.html` `1.31 kB`, `dist/assets/index-BxQhw62m.css` `27.52 kB`, `dist/assets/index-GjJa2Fqa.js` `331.07 kB`)

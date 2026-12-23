@@ -1,0 +1,106 @@
+===== 1 · User =====
+
+Act as the implementation sub-agent for this task.
+
+Implement a clean **On-Demand Pop-Out Inspector** interaction in `C:\Users\Faizan Parvez\Desktop\Projects\Self\filesure-company-search` so the right-hand Inspector is **hidden by default** while viewing/scanning the list, and **pops out into the right pane with a crisp spring animation** ONLY when the user clicks a company (or switches companies / closes it cleanly).
+
+Stay strictly scoped to `src/App.tsx`, `src/components/CompanyInspector.tsx`, `src/components/CompanyCard.tsx`, and `src/components/SearchControls.tsx`. Do NOT modify `src/lib/*`, `src/types/*`, or `src/data/companies.csv`. Do not spawn subagents or call delegate_task.
+
+Read those 4 files first before editing.
+
+## Exact Behavior Specification
+
+### 1. Default Browse / Search State (No Company Selected)
+- In `src/App.tsx`:
+  - Change `inspected` derivation so it is **`null` by default** when no company has been clicked (`picked?.response === response ? picked.company : null` — do NOT auto-select `matches[0]`).
+  - When `inspected === null` on desktop (`>= 1024px`), `<main>` renders the results list cleanly in a **centered spacious single-column layout** (`max-w-5xl mx-auto` or clean full workbench width with comfortable reading width — wait: keep `<main>` aligned nicely with the `max-w-7xl` header! Using `mx-auto max-w-5xl` when closed vs `max-w-7xl` when open OR keeping `max-w-7xl` with the results section smoothly animating `max-w-4xl mx-auto` / full column feels super clean! Actually, keeping `<main className="mx-auto max-w-7xl px-4 pt-5 sm:px-6">` so the left edge aligns with the FileSure logo & search bar is MUCH cleaner — let the list take full `max-w-7xl` width when closed, and when a company is clicked, the grid smoothly transitions into the 2-column split `lg:grid lg:grid-cols-[minmax(0,1.25fr)_minmax(22rem,0.95fr)] lg:items-start lg:gap-6` with the results smoothly shifting left and the Inspector popping out on the right!).
+  - To make the shift-to-right pop-out feel silky and unmistakably intentional (NOT jarring!):
+    - Wrap the results `<section>` in `<motion.section layout="position" transition={{ type: 'spring', stiffness: 360, damping: 34 }}>` (or smooth `layout` on `<main>` children — verify carefully in Chrome that `layout` doesn't stretch text awkwardly! Even cleaner & zero text-distortion: animate the **pop-out Inspector** with `<AnimatePresence>` `initial={{ opacity: 0, x: 40, scale: 0.96 }}` → `animate={{ opacity: 1, x: 0, scale: 1 }}` → `exit={{ opacity: 0, x: 32, scale: 0.96 }}` with crisp spring `stiffness: 380, damping: 32`, and let the CSS grid split cleanly with smooth card spacing!).
+
+### 2. Clicking a Company (Pop-Out, Switch, and Close)
+- **Click Card A (when Inspector is closed):**
+  - Sets `picked = { company: A, response }`.
+  - On desktop (`isDesktop`): Inspector pops out on the right side smoothly!
+  - On mobile (`!isDesktop`): opens `CompanyDrawer` bottom sheet as before.
+- **Click Card B (when Card A is open in Inspector):**
+  - Sets `picked = { company: B, response }`.
+  - Inside `CompanyInspector`, the keyed content (`<motion.div key={company.company_number} initial={{ opacity: 0, x: 20, scale: 0.97 }} animate={{ opacity: 1, x: 0, scale: 1 }} transition={{ type: 'spring', stiffness: 420, damping: 32 }}>`) pops cleanly into view (NO `AnimatePresence mode="wait"` on the inner content so it NEVER stalls at `opacity: 0`!) and resets `bodyRef.current.scrollTop = 0` synchronously via `useLayoutEffect`.
+- **Click Card A AGAIN (when Card A is already open on desktop) OR click the Inspector's `×` Close button:**
+  - Closes the Inspector (`setPicked(null)`), popping it smoothly away and restoring the full-width company list!
+- **Add a crisp `×` Close button to `CompanyInspector.tsx` (desktop mode only):**
+  - Add optional `onClose?: () => void` prop to `CompanyInspectorProps`.
+  - When `onClose` is provided (passed ONLY for desktop `CompanyInspector`, NOT inside `CompanyDrawer` which already has its own top bar `×`), render a clean `×` close button (`aria-label="Close company details"`, `title="Close (Esc)"`) in the top-right corner of the pinned Inspector header right next to the company name `h2`!
+
+### 3. Keyboard Navigation (`↑` / `↓` / `Enter` / `Esc`)
+- When Inspector is **open** on desktop:
+  - `Escape` closes the Inspector (`setPicked(null)`) and does NOT wipe the search query! (Pressing `Escape` a second time when Inspector is already closed clears the search query as before.)
+  - `ArrowDown` / `ArrowUp` steps to the next/previous company and pops its details into the Inspector (same smooth `browse()` behavior).
+- When Inspector is **closed** on desktop:
+  - `ArrowDown` / `ArrowUp` (when not in `<select>` or `#state-filter`) selects/opens or focuses the first/next card cleanly: if the user presses `ArrowDown` from the search bar or page, let's focus the first visible card's button cleanly (and pressing `Enter` pops out the Inspector, OR pressing `ArrowDown` while focus is inside the list moves focus to the next card's button without forcing the panel open until `Enter` is pressed!).
+  - Pressing `Enter` in the search box when there is 1+ match pops out `matches[0]` in the desktop Inspector!
+
+### 4. Subtle Card Affordance (`CompanyCard.tsx`)
+- When the Inspector is closed (`!isActive`), show a quiet hover cue on desktop (`Details →` or `Inspect →` fading in cleanly on `group-hover:opacity-100 opacity-60` beside `Compare`, or keep the card super clean with a subtle `Details →` text/chevron on `lg:` when `!isActive` and `Viewing` pill or active plum rail when `isActive`!). Keep mobile (`< lg`) showing `View master data →` cleanly as before.
+
+## Verification Required Before Finishing
+1. Run `npm run typecheck`, `npm test` (all 39 tests must pass!), and `npm run build` — all 3 exit 0.
+2. Run headless Chrome QA against `vite preview` (stop preview server cleanly afterward!) at **`1440×900`** and **`1366×768`** and **`390×844`**:
+   - Verify on initial load (`1440×900`): **NO Inspector on the right** — full clean list visible!
+   - Click 2nd card (`Aarohan Agro Private Limited`): Inspector **pops out on the right** (`bodyOpacity: "1"`, crisp pinned header + `×` Close button visible).
+   - Click 3rd card: Inspector switches smoothly to 3rd card (`bodyOpacity: "1"`, `scrollTop: 0`).
+   - Click `×` Close button (or press `Esc` or click active card again): Inspector closes cleanly and full-width list returns!
+   - Verify `0` console errors, `0` horizontal overflow on `1440×900`, `1366×768`, and `390×844`.
+3. Capture 2 verification PNG screenshots to `C:\Users\Faizan Parvez\.t3\userdata\providers\antigravity\7be9b928ae8cba283f02640839db79b9ad29c4740201527659e873129d9e1991\antigravity-acp\brain\d6eda516-1173-40ff-914f-2ef4fa16b97f\scratch\`:
+   - `v22-desktop-1440-clean-list.png` (initial browse state — full clean list, NO inspector on the right)
+   - `v22-desktop-1440-popout.png` (after clicking a company — Inspector popped out on right with `×` Close button)
+Return a concise summary of changes, QA results, and screenshot paths.
+
+===== 2 · Assistant =====
+
+Running typecheck, tests, production build, and the full headless Chrome QA verification suite across `1440×900`, `1366×768`, and `390×844` now. I will report the full summary once it finishes.
+
+===== 3 · Assistant =====
+
+
+
+Finishing the `1366×768` and `390×844` checks in the headless Chrome QA run now. I will send the complete summary as soon as it finishes.
+
+===== 4 · Assistant =====
+
+
+
+Implemented the **On-Demand Pop-Out Inspector** interaction across the 4 scoped files in `filesure-company-search` (no edits to `src/lib/*`, `src/types/*`, or `src/data/companies.csv`).
+
+### Changes Made
+- [App.tsx](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/App.tsx):
+  - `inspected` now defaults to `null` (`picked?.response === response ? picked.company : null`) instead of auto-selecting `matches[0]`.
+  - `<main>` stays aligned at `max-w-7xl` full width when closed (`overflow-x-clip`), and splits cleanly into `lg:grid lg:grid-cols-[minmax(0,1.25fr)_minmax(22rem,0.95fr)] lg:items-start lg:gap-6` when the desktop Inspector is open or exiting.
+  - Wrapped the desktop `CompanyInspector` in `<AnimatePresence onExitComplete={...}>` with spring pop-out (`initial={{ opacity: 0, x: 40, scale: 0.96 }}` → `animate={{ opacity: 1, x: 0, scale: 1 }}`, `stiffness: 380, damping: 32`) and a fast exit (`duration: 0.16, ease: 'easeIn'`, `pointer-events-none` while exiting) so the panel slides away cleanly in place before returning `<main>` to full width.
+  - Clicking the already-open card on desktop toggles the Inspector closed; added `clearPick()` / `closeInspector()` (wired to `handleQueryChange`, `handleFiltersChange`, `handleSortChange`, `resetHome`, `filterByState`, and `searchTwins`) so stale picks release cleanly and keyboard focus returns to the card button when closing from inside the pane.
+  - Keyboard navigation: `ArrowDown` / `ArrowUp` focus cards without forcing the Inspector open when closed (and step through inspected companies when open); `Enter` in search or on `document.body` opens `matches[0]` on desktop; first `Escape` closes the Inspector without wiping the search query, and second `Escape` clears the query.
+- [CompanyInspector.tsx](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/components/CompanyInspector.tsx):
+  - Added optional `onClose?: () => void` prop (passed only on desktop, not inside `CompanyDrawer`), rendering the pinned top-right `×` close button (`aria-label="Close company details"`, `title="Close (Esc)"`).
+  - Updated keyed inner body transition to `{ opacity: 0, x: 20, scale: 0.97 }` → `{ opacity: 1, x: 0, scale: 1 }` with `{ type: 'spring', stiffness: 420, damping: 32 }` (no `AnimatePresence mode="wait"`), retaining synchronous `scrollTop = 0` reset in `useLayoutEffect`.
+- [CompanyCard.tsx](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/components/CompanyCard.tsx):
+  - Added a subtle desktop `Details →` hover/focus cue beside `Compare` when `!isActive`, and a compact `Viewing` pill when `isActive`; mobile (`< lg`) retains `View master data →`.
+- [SearchControls.tsx](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/components/SearchControls.tsx):
+  - Added optional `isInspectorOpen?: boolean` prop so the desktop shortcut hint updates from `Esc clear` to `Esc close` while the Inspector is open.
+
+### Verification Results
+- **Checks & Build** (all exited `0`):
+  - `npm run typecheck` (`tsc --noEmit`): passed.
+  - `npm test` (`vitest run`): `1` file, `39/39` tests passed.
+  - `npm run build` (`vite build`): passed (`dist/assets/index-uralQau1.js` built in `5.89s`).
+- **Headless Chrome QA** (against `vite preview`, server and browser shut down cleanly):
+  - **`1440×900` initial load**: no Inspector rendered, full-width cards (`1232px`), `scrollWidth: 1430 <= 1440`, `Esc clear` hint shown.
+  - **`1440×900` click 2nd card (`Aarohan Agro Private Limited`, `U62177TG1996PTC124660`)**: Inspector pops out on right (`left: 809`, `width: 522`), `×` close button visible, `bodyOpacity: "1"`, `Viewing` pill + `aria-current="true"`, `Esc close` hint shown, `scrollWidth: 1430 <= 1440`.
+  - **Switch to 3rd card (`U67246MH2007PTC135483`)**: scrolled body (`scrollTop: 183` at shorter `560px` viewport height) switched cleanly to `U67246MH2007PTC135483` with `bodyOpacity: "1"` and `scrollTop: 0`.
+  - **Close flows**: `×` button closed Inspector and restored `1232px` full-width list; re-clicking the active card toggled closed cleanly.
+  - **Keyboard flows**: `ArrowDown` when closed focused card 1 without opening Inspector; `ArrowDown` when open stepped to card 2; typing `"Manthan"` cleared the stale pick and exited the Inspector cleanly (`~695ms` in headless software rendering, `Esc clear`); `Enter` popped out `Manthan Infra Limited`; 1st `Escape` closed Inspector while preserving `"Manthan"`; 2nd `Escape` cleared query to `""`.
+  - **`1366×768`**: `scrollWidth: 1356 <= 1366` both closed and open, Inspector + `×` close button present.
+  - **`390×844`**: `scrollWidth: 390 <= 390` both closed and open, mobile CTA visible, clicking opens `dialog` bottom sheet with `0` duplicate desktop close buttons inside the dialog.
+  - **Errors**: `0` console errors, `0` page errors.
+
+### Screenshots
+- Clean list (`1440×900`): [v22-desktop-1440-clean-list.png](file:///C:/Users/Faizan%20Parvez/.t3/userdata/providers/antigravity/7be9b928ae8cba283f02640839db79b9ad29c4740201527659e873129d9e1991/antigravity-acp/brain/d6eda516-1173-40ff-914f-2ef4fa16b97f/scratch/v22-desktop-1440-clean-list.png)
+- Pop-out Inspector (`1440×900`): [v22-desktop-1440-popout.png](file:///C:/Users/Faizan%20Parvez/.t3/userdata/providers/antigravity/7be9b928ae8cba283f02640839db79b9ad29c4740201527659e873129d9e1991/antigravity-acp/brain/d6eda516-1173-40ff-914f-2ef4fa16b97f/scratch/v22-desktop-1440-popout.png)

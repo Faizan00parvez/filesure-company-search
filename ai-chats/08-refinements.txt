@@ -1,0 +1,144 @@
+===== 1 · User =====
+
+Act as the implementation sub-agent for this task.
+
+You are implementing the **V2.1 UI Polish & Bug-Fix Pass** in `C:\Users\Faizan Parvez\Desktop\Projects\Self\filesure-company-search`.
+Stay strictly scoped to UI files (`src/index.css`, `src/App.tsx`, and `src/components/*`). Do NOT modify `src/lib/*`, `src/types/*`, or `src/data/companies.csv` (all 39 Vitest tests must remain 100% untouched and green). Do not spawn subagents or call delegate_task.
+
+Read `src/App.tsx`, `src/index.css`, `src/components/Header.tsx`, `src/components/SearchControls.tsx`, `src/components/StatusDistributionBar.tsx`, `src/components/ResultsToolbar.tsx`, `src/components/CompanyCard.tsx`, `src/components/CompanyInspector.tsx`, `src/components/CompanyDrawer.tsx`, and `src/components/HighlightText.tsx` before editing.
+
+## Exact Fixes & Refinements to Implement
+
+### 1. Clickable FileSure Logo Home Reset (`Header.tsx` + `App.tsx`)
+- In `Header.tsx`, accept `onResetHome: () => void` and `isFiltered: boolean`.
+- Wrap the `[F]` SVG logo + `FileSure` wordmark in an accessible `<a href={...} onClick={(e) => { e.preventDefault(); onResetHome(); }} title="Reset search and return home">` (or `<button type="button">` with crisp hover state: slight icon brighten/scale, clean focus ring on dark header). Keep `MCA Registry Workbench` badge beside it.
+- In `App.tsx`, implement `resetHome()`:
+  - Clears `query = ''`, `filters = NO_FILTERS`, `sort = 'relevance'`, `picked = null`, `isDrawerOpen = false`, `isCompareOpen = false`, `visibleCount = PAGE_SIZE`.
+  - Immediately cancels any pending debounced `writeUrl` timer (store timeout in a `ref`!) and calls `writeUrl('', NO_FILTERS, 'relevance')` immediately so the URL returns cleanly to `/` without a stale debounce restoring old params.
+  - Increments a `resetTick` / `searchRevision` counter so the Inspector scroll resets to `0`.
+  - Smoothly scrolls window to top (`window.scrollTo({ top: 0, behavior: 'smooth' })`) and focuses `inputRef.current` (without fighting scroll).
+
+### 2. Fix Desktop Inspector Scroll Cut-Off + Ugly Windows Scrollbar (`CompanyInspector.tsx`, `CompanyDrawer.tsx`, `index.css`)
+- In `src/index.css`:
+  - Add a clean `.thin-scrollbar` utility class with:
+    - WebKit/Chromium: `width: 6px; height: 6px;`, transparent track, rounded `rgb(148 163 184 / 0.45)` thumb (hover `0.7`), and `display: none` on `::-webkit-scrollbar-button` so ugly Windows `▲`/`▼` arrows NEVER appear!
+    - Firefox: `scrollbar-width: thin; scrollbar-color: rgb(148 163 184 / 0.5) transparent;`.
+    - `@media (forced-colors: active)` fallback preserving system scrollbar visibility.
+- In `CompanyInspector.tsx`:
+  - Accept `resetKey: string | number` (derived from `query + filters + sort + resetTick` in `App.tsx`) AND `onFilterState?: (state: string) => void` AND `onSearchTwins?: (familyQuery: string) => void`.
+  - Restructure `<section>` as `flex flex-col overflow-hidden bg-white` with `min-h-0` along the flex chain:
+    - **Pinned compact Identity Header** (`shrink-0 border-b border-line bg-white px-4 py-3.5 sm:px-5`):
+      - `h2` Company Name (`text-lg sm:text-[1.15rem] leading-snug font-bold`)
+      - Compact metadata row (`mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1.5 text-[13px] text-secondary`): `<StatusPill />`, entity label, and a **clickable `RoC {company.state}` pill button** (with subtle filter icon, calling `onFilterState?.(company.state)` with tooltip `Filter results to ${company.state}`).
+      - Compact single-row action bar (`mt-3 flex flex-wrap gap-2`): `Copy CIN`, `Copy summary`, and `Add to compare` (`h-8 text-xs sm:text-[13px]` so the pinned header stays super compact — around ~125px tall — leaving generous room for the body even on a `1366×768` laptop!).
+    - **Persistent Scrollable Body (`ref={bodyRef}` OUTSIDE `<AnimatePresence>`!):**
+      - `className="thin-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain"`
+      - Use `useLayoutEffect` keyed on `[company.company_number, resetKey]` to set `bodyRef.current.scrollTop = 0` synchronously BEFORE paint! That guarantees searching the same CIN OR switching companies NEVER leaves the pane scrolled halfway down!
+      - Inside `<AnimatePresence mode="wait" initial={false}>`:
+        1. `Former name` warm amber provenance banner (first item in body when `company.old_name` exists)
+        2. **Upgraded Interactive 6-Segment CIN Anatomy Explorer**:
+           - On `< 640px` (`max-sm`), render a crisp **`grid grid-cols-3 gap-1.5`** (`3×2` grid) so every tile fits comfortably at `360px` with zero squeezing! On `sm:` (`>= 640px`), render `sm:flex sm:gap-1` with proportional `flexGrow` so all 21 chars read in one crisp line.
+           - Inside each tile, render a tiny uppercase micro-label (`LIST`, `NIC`, `STATE`, `YEAR`, `TYPE`, `REG NO`) in `text-[9px] font-semibold tracking-wider uppercase text-muted` right above the crisp monospace code (`text-[13px] sm:text-sm font-semibold`)! Keep full accessible `aria-label` (e.g. `"TG, State code"`).
+           - Clicking/hovering/focusing slides `layoutId="cin-active-ring"` smoothly and updates the plain-English explanation box below.
+        3. **Context Meters** (`Paid-up capital` rank bar + `Incorporated` timeline `1985–2024`, keep crisp & compact!).
+        4. **Similar names (`twins.length`)** section: add a subtle **`Search all {twins.length + 1}`** quick-pivot button right on the section header (calls `onSearchTwins?.(company.coreFamilyKey)` with clean title-cased family name, e.g. `"Manthan Logistics"`, so a CA can pivot directly to the entire near-twin family in 1 click!).
+  - In `CompanyDrawer.tsx` (mobile sheet), verify the flex/min-h-0 chain works seamlessly with `CompanyInspector`'s new pinned header + scrollable body!
+
+### 3. Tighten Command Band Above-the-Fold Rhythm + Ambient Visual Polish (`index.css`, `Header.tsx`, `SearchControls.tsx`, `StatusDistributionBar.tsx`)
+- In `src/index.css`:
+  - Upgrade `.command-band` background with a **subtle, refined top-center radial plum/indigo ambient sheen** over `#0B1120` → `#101729` (Stripe/Linear depth — crisp & sophisticated, zero gaudy neon!) plus a crisp subtle bottom hairline (`border-b border-white/10`).
+- Tighten vertical spacing in the dark Command Band by ~20–25% so `1366×768` and `1440×800` laptops show BOTH results AND the full Inspector immediately above the fold:
+  - `Header`: `h-12` (instead of `h-14`).
+  - `SearchControls`: `pt-2.5` (instead of `pt-4`), search input `h-12 sm:h-13` (crisp tactile elevation), tighter `mt-2.5` for scenario chips / match summary (`lg:min-h-11` instead of `lg:min-h-13`).
+  - `StatusDistributionBar`: `pt-3 pb-4` (instead of `pt-5 pb-5`).
+  - Bump disabled 0% status pills on the dark header from `disabled:opacity-40` to `disabled:opacity-55` so `0 0%` pills remain cleanly legible on `#0B1120`.
+
+### 4. Card, Toolbar & Partial-CIN Highlighting Polish (`CompanyCard.tsx`, `ResultsToolbar.tsx`, `HighlightText.tsx`, `CopyButton.tsx`)
+- `CompanyCard.tsx`:
+  - Active card (`isActive`): subtle soft-plum tint (`bg-[#FCF9FE] border-plum shadow-md shadow-plum/10`) + crisp `4px` left plum rail (`w-1`).
+  - Inactive cards: crisp hover elevation (`hover:border-slate-300 hover:shadow-md hover:shadow-slate-900/5`).
+- `ResultsToolbar.tsx`:
+  - Accept `hasActiveSearch: boolean` and `onResetAll: () => void`. When `query` OR filters are active, show a clean subtle **`Reset`** button in the toolbar so users can clear everything right next to the results count as well as via the FileSure logo.
+- `HighlightText.tsx` & `CompanyCard.tsx`:
+  - Add optional `exactSubstring?: string` prop on `HighlightText`: when `match.tier === 'partial_cin'`, pass the cleaned alphanumeric query (`query.replace(/[^A-Za-z0-9]/g, '')`) so searching `"100685"` or `"U16488"` highlights **only the exact matched digits/prefix** inside `U16488TG1997PTC100685` instead of all 21 characters!
+- `CopyButton.tsx`:
+  - Confirm `CopyButton` has an `aria-live="polite"` confirmation (already check if it shows checkmark + `"Copied"` cleanly — enhance with `sr-only` `aria-live="polite"` if missing).
+
+## Verification Required Before Finishing
+1. Run `npm run typecheck`, `npm test` (all 39 tests must pass!), and `npm run build` — all 3 exit 0.
+2. Run headless Chrome QA against `vite preview` (stop preview server cleanly afterward!) at **`1366×768`**, **`1440×900`**, **`390×844`**, and **`360×780`**, verifying:
+   - Clicking `[F] FileSure` resets query, filters, sort, URL back to `/`, and scrolls to top.
+   - Scrolling down inside the Inspector, then searching the same CIN (`U16488TG1997PTC100685`), resets Inspector scroll to `0` AND keeps the pinned company header fully visible!
+   - At `1366×768` and `1440×900`, the Inspector's pinned header + Former Name + CIN breakdown + Capital bar are cleanly visible above the fold with zero clipped header and zero ugly Windows scrollbar arrows.
+   - At `360×780`, the `3×2` CIN tile grid with micro-labels fits with 0 horizontal overflow (`scrollWidth <= innerWidth`).
+   - 0 console errors, 0 uncaught exceptions.
+3. Save fresh verification PNG screenshots (outside the git repo!) to:
+   `C:\Users\Faizan Parvez\.t3\userdata\providers\antigravity\7be9b928ae8cba283f02640839db79b9ad29c4740201527659e873129d9e1991\antigravity-acp\brain\d6eda516-1173-40ff-914f-2ef4fa16b97f\scratch\`
+   - `v21-laptop-1366-cin.png` (searching `U16488TG1997PTC100685` at `1366×768` proving both bugs fixed!)
+   - `v21-desktop-1440-twins.png` (searching `Manthan Logistics` at `1440×900`)
+   - `v21-mobile-360-drawer.png` (mobile drawer with `3×2` CIN tiles at `360×780`)
+4. Return a concise summary of changes, verification results, and screenshot paths.
+
+===== 2 · Assistant =====
+
+Typecheck, all 39 Vitest tests, and the production build completed; waiting for the Chrome/Playwright probe in the same command to finish.
+
+===== 3 · Assistant =====
+
+
+
+Running headless Chrome V2.1 QA against `vite preview` across `1366×768`, `1440×900`, `390×844`, and `360×780`.
+
+===== 4 · Assistant =====
+
+
+
+Rebuilt with both fixes (removing `AnimatePresence mode="wait"` deadlock in `CompanyInspector` and preventing `scrollbar-color` inheritance in Chromium); re-running headless Chrome QA.
+
+===== 5 · Assistant =====
+
+
+
+Implemented the **V2.1 UI Polish & Bug-Fix Pass** in [filesure-company-search](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search), strictly scoped to UI files (`src/lib/*`, `src/types/*`, and `src/data/companies.csv` untouched).
+
+### Summary of Changes
+1. **Clickable FileSure Logo Home Reset**
+   - [Header.tsx](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/components/Header.tsx): Wrapped the `[F]` SVG logo + `FileSure` wordmark in an accessible `<a>` link with hover scale/brighten, clean dark-header focus ring, and `onResetHome` / `isFiltered` props. Preserved modifier/middle-click semantics and kept the `MCA Registry Workbench` badge beside it.
+   - [App.tsx](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/App.tsx): Added `resetHome()` clearing `query`, `filters`, `sort`, `picked`, `isDrawerOpen`, `isCompareOpen`, and `visibleCount`, cancelling any pending debounced URL timer via `urlTimerRef`, calling `writeUrl('', NO_FILTERS, 'relevance')` immediately, bumping `resetTick`, smoothly scrolling to top, and focusing `inputRef` with `{ preventScroll: true }`. Added `handleQueryChange`, `filterByState`, `searchTwins`, and `resetKey` wiring (also bumping `resetTick` on form submit).
+2. **Inspector Scroll Cut-Off, Pinned Header, Blank-Body Bug Fix & Arrow-Free Scrollbar**
+   - [index.css](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/index.css): Added `@utility thin-scrollbar` (6px rounded thumb, hidden `::-webkit-scrollbar-button`, `@supports not selector(::-webkit-scrollbar)` for Firefox, `forced-colors` fallback) and explicitly reset `scrollbar-width: auto; scrollbar-color: auto;` inside `.thin-scrollbar` + moved `html`'s `scrollbar-color` behind `@supports not selector(::-webkit-scrollbar)` (with clean arrow-free `::-webkit-scrollbar` on `html`). That prevents inherited `scrollbar-color` from making Chromium 121+ ignore `::-webkit-scrollbar-button { display: none; }` and draw native Windows `▲`/`▼` arrows.
+   - [CompanyInspector.tsx](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/components/CompanyInspector.tsx):
+     - Restructured `<section>` as `flex min-h-0 flex-col overflow-hidden` with a compact pinned header (`shrink-0`, `126px` tall with `h2`, status/entity, clickable `RoC {state}` filter pill, and single-row `h-8` action bar) and a persistent scrollable body (`ref={bodyRef}` with `thin-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain`).
+     - Added synchronous `useLayoutEffect` scroll reset (`bodyRef.current.scrollTop = 0`) keyed on `[company.company_number, resetKey]`.
+     - Replaced `<AnimatePresence mode="wait">` on the inspector body with a direct `<motion.div key={company.company_number}>` fade/slide (`160ms`), fixing a real QA-caught `motion` v15 `mode="wait"` stall that left the desktop inspector body stuck blank (`opacity: 0`) after switching queries.
+     - Upgraded the 6-segment CIN Breakdown explorer with uppercase micro-labels (`LIST`, `NIC`, `STATE`, `YEAR`, `TYPE`, `REG NO`), `grid-cols-3 gap-1.5` (`3×2`) below `640px`, and `sm:flex sm:gap-1` (`flex: ${code.length} 1 auto`) on `sm+` so all 21 chars stay on one line with legible micro-labels.
+     - Added `Search all {twins.length + 1}` quick-pivot button in the `Similar names` header using title-cased `coreFamilyKey`.
+     - Tightened `ContextMeters` spacing (`space-y-4`).
+   - [CompanyDrawer.tsx](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/components/CompanyDrawer.tsx): Verified the `flex`/`min-h-0` chain works cleanly as-is (no edits needed).
+3. **Command Band Ambient Polish & Above-the-Fold Rhythm**
+   - [index.css](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/index.css): Added subtle top-center plum/indigo radial ambient sheen over `#0b1120` → `#101729` plus `border-bottom: 1px solid rgb(255 255 255 / 0.1)`.
+   - [Header.tsx](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/components/Header.tsx), [SearchControls.tsx](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/components/SearchControls.tsx), [StatusDistributionBar.tsx](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/components/StatusDistributionBar.tsx): Tightened heights/padding (`h-12`, `pt-2.5`, `h-12 sm:h-13`, `lg:min-h-11`, `pt-3 pb-4`) so `.command-band` sits at `294px` during search, and raised disabled status pills to `disabled:opacity-55`.
+4. **Card, Toolbar, Partial-CIN Highlighting & CopyButton Polish**
+   - [CompanyCard.tsx](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/components/CompanyCard.tsx): Soft-plum active surface (`bg-[#FCF9FE] border-plum shadow-md shadow-plum/10`) with `4px` left rail (`w-1`), refined inactive hover elevation, and `query` prop forwarding cleaned alphanumeric substring when `match.tier === 'partial_cin'`.
+   - [HighlightText.tsx](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/components/HighlightText.tsx): Added optional `exactSubstring` prop to mark only the matched digits/prefix on partial CIN matches.
+   - [ResultsToolbar.tsx](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/components/ResultsToolbar.tsx): Added `hasActiveSearch` + `onResetAll` with a subtle `Reset` button beside the results count.
+   - [CopyButton.tsx](file:///C:/Users/Faizan%20Parvez/Desktop/Projects/Self/filesure-company-search/src/components/CopyButton.tsx): Added optional `compact` prop (`h-8`) and an `sr-only` `role="status" aria-live="polite"` announcement.
+
+### Verification Results
+- `npm run typecheck`: exited `0`.
+- `npm test`: **39/39 passed** (`src/lib/search.test.ts`, exited `0`).
+- `npm run build`: exited `0`.
+- **Headless Chrome QA** (CDP against `vite preview`, server and Chrome stopped cleanly afterward):
+  - **Console errors / exceptions:** `0` / `0`.
+  - **Home reset (`1366×768`):** `?q=Manthan+Logistics&statuses=Active&sort=capital_desc` → changed query & clicked logo before debounce elapsed → URL immediately `""`, stayed `""` after 450ms wait, input `""`, `scrollY: 0`, `Reset` hidden.
+  - **Partial CIN highlight:** `"100685"` highlighted only `["100685"]`; `"U16488"` highlighted only `["U16488"]`.
+  - **Inspector scroll & pinned header (`1366×768`):** Scrolled body to `260px` (`headerPinnedDelta: 1`), re-submitted same query → `afterSubmitScrollTop: 0`. `bodyScrollbarColor: "auto"`, `htmlScrollbarColor: "auto"`, visually verified **zero Windows scrollbar arrows** on both outer page and Inspector.
+  - **Above-the-fold (`1366×768`, `U16488TG1997PTC100685`):** `commandBandHeight: 294`, `headerHeight: 126`, `bodyOpacity: "1"`, `formerVisibleAboveFold: true`, `cinOneRow: true`, `cinAnyOverflow: false`, `capitalRankBottom: 737` (<= `768`), `pageOverflow: false`.
+  - **Quick pivots:** `RoC Telangana` pill set state filter to `Telangana`; `Search all 7` pivoted query to `"Manthan Logistics"`.
+  - **Desktop (`1440×900`, `Manthan Logistics`):** `bodyOpacity: "1"`, `activeBg: "rgb(252, 249, 254)"`, `Search all 7` and `Reset` visible, `pageOverflow: false`.
+  - **Mobile (`390×844` & `360×780`):** `scrollWidth === innerWidth` (`390` and `360`), `drawerOverflow: false`, `bodyOverflowX: false`, `3×2` CIN grid (`cinRows: 2`, `cinAnyOverflow: false`, `103×48` tiles at `360px`).
+
+### Screenshots Saved
+- [v21-laptop-1366-cin.png](file:///C:/Users/Faizan%20Parvez/.t3/userdata/providers/antigravity/7be9b928ae8cba283f02640839db79b9ad29c4740201527659e873129d9e1991/antigravity-acp/brain/d6eda516-1173-40ff-914f-2ef4fa16b97f/scratch/v21-laptop-1366-cin.png)
+- [v21-desktop-1440-twins.png](file:///C:/Users/Faizan%20Parvez/.t3/userdata/providers/antigravity/7be9b928ae8cba283f02640839db79b9ad29c4740201527659e873129d9e1991/antigravity-acp/brain/d6eda516-1173-40ff-914f-2ef4fa16b97f/scratch/v21-desktop-1440-twins.png)
+- [v21-mobile-360-drawer.png](file:///C:/Users/Faizan%20Parvez/.t3/userdata/providers/antigravity/7be9b928ae8cba283f02640839db79b9ad29c4740201527659e873129d9e1991/antigravity-acp/brain/d6eda516-1173-40ff-914f-2ef4fa16b97f/scratch/v21-mobile-360-drawer.png)
