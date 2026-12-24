@@ -305,7 +305,7 @@ function Workbench() {
     inputRef.current?.focus({ preventScroll: true });
   }
 
-  const summary = `${matches.length} ${matches.length === 1 ? 'company' : 'companies'}`;
+  const summary = `${matches.length} ${response.similarOnly ? 'similar ' : ''}${matches.length === 1 ? 'company' : 'companies'}`;
 
   return (
     <>
@@ -326,7 +326,7 @@ function Workbench() {
             inputRef.current?.blur();
             if (!matches.length) return;
             const results = document.querySelector<HTMLElement>('section[aria-label="Search results"]');
-            if (!response.correction) results?.scrollIntoView({ block: 'start' });
+            if (!response.correction && !response.suggestions.length) results?.scrollIntoView({ block: 'start' });
             (listRef.current?.querySelector('button') ?? results)?.focus({ preventScroll: true });
           }}
         />

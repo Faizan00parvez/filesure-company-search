@@ -684,6 +684,7 @@ export function searchCompanies(
   }
 
   let correction: string | undefined;
+  let similarOnly = false;
   let suggestions: string[] = [];
   if (!notice && !/\d/.test(effectiveQuery) && rawTrimmed) {
     if (unfilteredScored.length === 0) {
@@ -695,6 +696,29 @@ export function searchCompanies(
         // identical to searching for the suggested spelling directly.
         const corrected = searchCompanies(companies, best.display, filters, sort, true);
         if (corrected.unfilteredMatchCount) return { ...corrected, correction: best.display };
+      } else if (!original && best) {
+        // Preview equally close spellings without silently choosing one.
+        // Merge before filtering so counts and filter recovery stay accurate.
+        const byCin = new Map<string, ScoredMatch>();
+        for (const choice of choices.slice(0, 3)) {
+          if (choice.edits !== best.edits) break;
+          const preview = searchCompanies(companies, choice.display, undefined, 'relevance', true);
+          for (const match of preview.matches) {
+            const cin = match.company.company_number;
+            const previous = byCin.get(cin);
+            if (previous && previous.match.matchedField !== 'old_name') continue;
+            byCin.set(cin, {
+              match: {
+                ...match, isFuzzy: true, correctionHint: choice.display,
+                tier: match.matchedField === 'name' ? 'fuzzy_name' : 'fuzzy_old_name',
+              },
+              fuzzyEdits: choice.edits,
+              coverage: 1,
+            });
+          }
+        }
+        unfilteredScored = [...byCin.values()];
+        similarOnly = unfilteredScored.length > 0;
       }
     } else if (qTokens.length === 1 && qNorm.length === 3 &&
         !companies.some(c => c.normalizedName.startsWith(qNorm) || c.normalizedOldName.startsWith(qNorm))) {
@@ -703,9 +727,14 @@ export function searchCompanies(
       suggestions = buildSuggestions(companies, qTokens)
         .filter(choice => choice.confident)
         .map(choice => choice.display);
-    } else if (qTokens.length === 1 && unfilteredScored.every(({ match }) => match.isFuzzy)) {
+    } else if (unfilteredScored.every(({ match }) => match.isFuzzy)) {
       const hints = new Set(unfilteredScored.map(({ match }) => match.correctionHint));
-      if (hints.size === 1) correction = unfilteredScored[0].match.correctionHint;
+      if (qTokens.length === 1 && hints.size === 1) {
+        correction = unfilteredScored[0].match.correctionHint;
+      } else {
+        suggestions = buildSuggestions(companies, qTokens).map(choice => choice.display);
+        similarOnly = true;
+      }
     }
   }
 
@@ -737,6 +766,7 @@ export function searchCompanies(
     stateFacets: buildFacets(forStateFacets, 'state'),
     statusFacets: buildFacets(forStatusFacets, 'status'),
     suggestions,
+    similarOnly,
     correction,
     notice,
     effectiveQuery,

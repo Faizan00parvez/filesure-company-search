@@ -102,6 +102,7 @@ export interface SearchResponse {
   stateFacets: FacetCount[];
   statusFacets: FacetCount[];
   suggestions: string[];
+  similarOnly?: boolean;
   correction?: string;
   notice: QueryNotice | null;
   effectiveQuery: string;

@@ -96,9 +96,34 @@ describe('Spelling recovery', () => {
     const result = searchCompanies(tied, 'haborly');
     expect(result.correction).toBeUndefined();
     expect(result.suggestions).toHaveLength(2);
+    expect(result.matches.map(m => m.company.company_number).sort())
+      .toEqual(tied.map(c => c.company_number).sort());
     const weak = searchCompanies(companies, 'haborli');
     expect(weak.correction).toBeUndefined();
     expect(weak.suggestions).toContain('Harbourly');
+    expect(weak.similarOnly).toBe(true);
+    expect(weak.matches).toHaveLength(34);
+    expect(weak.matches.filter(m => m.matchedField === 'old_name')).toHaveLength(7);
+    expect(weak.matches.every(m => m.isFuzzy)).toBe(true);
+    expect(searchCompanies(companies, 'haborli', undefined, 'relevance', true).matches).toEqual([]);
+  });
+
+  it('keeps filters, sorting and counts for similar results', () => {
+    const filters: FilterState = { states: ['Telangana'], statuses: ['Active'] };
+    const preview = searchCompanies(companies, 'haborli trading', filters, 'capital_desc');
+    const accepted = searchCompanies(companies, 'Harbourly Trading', filters, 'capital_desc');
+    expect(preview.suggestions).toContain('Harbourly Trading');
+    expect(preview.matches.map(m => m.company)).toEqual(accepted.matches.map(m => m.company));
+    expect(preview.stateFacets).toEqual(accepted.stateFacets);
+    expect(preview.statusFacets).toEqual(accepted.statusFacets);
+    expect(preview.unfilteredMatchCount).toBe(2);
+  });
+
+  it('suggests the whole phrase when both words have typos', () => {
+    const result = searchCompanies(companies, 'manthn logisitcs');
+    expect(result.suggestions).toContain('Manthan Logistics');
+    expect(result.matches).toHaveLength(7);
+    expect(result.similarOnly).toBe(true);
   });
 
   it('leaves real names, CINs, pasted text and unrelated input alone', () => {

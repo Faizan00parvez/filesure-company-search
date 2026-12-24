@@ -147,13 +147,19 @@ export function SearchControls({
           </div>
         ) : response.suggestions.length > 0 ? (
           <div role="status" className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-sm text-secondary">
-            <span>{response.unfilteredMatchCount ? 'Also try' : 'Did you mean'}</span>
+            <span>{response.unfilteredMatchCount && !response.similarOnly ? 'Also try' : 'Did you mean'}</span>
             {response.suggestions.slice(0, 3).map((name) => (
               <button key={name} type="button" onClick={() => applyQuery(name)}
                 className="min-h-8 font-semibold break-words text-accent underline underline-offset-4">
                 {name}
               </button>
             ))}
+            {response.similarOnly && (
+              <button type="button" className="min-h-8 underline underline-offset-4 hover:text-accent"
+                onClick={onUseOriginal}>
+                Search instead for “{trimmed}”
+              </button>
+            )}
           </div>
         ) : examples.length > 0 ? (
           <p className="flex items-center justify-center gap-2 text-[13px] leading-6 text-muted max-sm:[&>button+button]:hidden">
