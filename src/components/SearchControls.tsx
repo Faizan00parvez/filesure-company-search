@@ -147,7 +147,7 @@ export function SearchControls({
           </div>
         ) : response.suggestions.length > 0 ? (
           <div role="status" className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-sm text-secondary">
-            <span>Did you mean</span>
+            <span>{response.unfilteredMatchCount ? 'Also try' : 'Did you mean'}</span>
             {response.suggestions.slice(0, 3).map((name) => (
               <button key={name} type="button" onClick={() => applyQuery(name)}
                 className="min-h-8 font-semibold break-words text-accent underline underline-offset-4">

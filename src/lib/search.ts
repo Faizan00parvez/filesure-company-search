@@ -520,8 +520,17 @@ function buildSuggestions(companies: IndexedCompany[], tokens: string[]): Sugges
         display[i] = typed;
         continue;
       }
+      if (typed.length < 3) return;
+      // An unfinished ending isn't a spelling error. Allow a single typo
+      // inside the prefix, including a skipped letter ("aroha" -> "aaroha").
+      if (word.length > typed.length && typed[0] === word[0] &&
+          (damerauLevenshtein(word.slice(0, typed.length + 1), typed) === 1 ||
+           damerauLevenshtein(word.slice(0, typed.length), typed) === 1)) {
+        edits++;
+        continue;
+      }
       const length = Math.max(word.length, typed.length);
-      if (typed.length < 4 || Math.abs(word.length - typed.length) > 3) return;
+      if (Math.abs(word.length - typed.length) > 3) return;
       const distance = damerauLevenshtein(word, typed);
       edits += distance;
       if (edits > 3 || distance > length * 0.4) return;
@@ -541,7 +550,10 @@ function buildSuggestions(companies: IndexedCompany[], tokens: string[]): Sugges
       const words = name.split(/\s+/);
       const normalized = name === company.name ? company.nameTokens : company.oldNameTokens;
       if (tokens.length === 1) {
-        for (let i = 0; i < Math.min(2, normalized.length); i++) {
+        // For three-letter typos, compare name starts only. Otherwise
+        // "aro" ties Aarohan with the sector Agro. Literal matches ran first.
+        const limit = tokens[0].length === 3 ? 1 : 2;
+        for (let i = 0; i < Math.min(limit, normalized.length); i++) {
           consider([normalized[i]], [words[i]]);
         }
       } else if (tokens.length <= normalized.length) {
@@ -684,6 +696,13 @@ export function searchCompanies(
         const corrected = searchCompanies(companies, best.display, filters, sort, true);
         if (corrected.unfilteredMatchCount) return { ...corrected, correction: best.display };
       }
+    } else if (qTokens.length === 1 && qNorm.length === 3 &&
+        !companies.some(c => c.normalizedName.startsWith(qNorm) || c.normalizedOldName.startsWith(qNorm))) {
+      // A sector prefix like "tra" can also be a mistyped name. Keep the
+      // literal results and let the user choose the alternative explicitly.
+      suggestions = buildSuggestions(companies, qTokens)
+        .filter(choice => choice.confident)
+        .map(choice => choice.display);
     } else if (qTokens.length === 1 && unfilteredScored.every(({ match }) => match.isFuzzy)) {
       const hints = new Set(unfilteredScored.map(({ match }) => match.correctionHint));
       if (hints.size === 1) correction = unfilteredScored[0].match.correctionHint;

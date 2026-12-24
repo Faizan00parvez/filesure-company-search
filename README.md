@@ -18,7 +18,9 @@ Search by current name, former name or CIN. Try **Manthan Logistics**, filter to
 
 Open a row for the exact capital, copy actions and a comparison with a similar company. Desktop details float over the list; phones use a native dialog. Use / to search, arrow keys to navigate desktop results, Enter to select and Escape to dismiss details. Search, state, status and sort are stored in the URL. Only use sample data; pasted queries can appear in browser history.
 
-If a name has no matches, the fallback checks current and former names for a unique close spelling. It keeps the rest of the phrase intact, never corrects identifiers as names, and only auto-applies a unique candidate within two edits and 25% of each word. Try `haborly trading`. The typed text remains editable; **Search instead** disables name corrections until you edit or reset the query.
+Typo recovery starts at three letters. Try `aro` to find Aarohan while typing. A missing letter in the prefix counts as one mistake, and the rest of the unfinished word adds no penalty. For a three-letter query that already matches a sector, the list keeps those matches and offers a close company name under **Also try**. For example, `tra` shows Trading records and offers Tarangini.
+
+The fallback checks current and former names, keeps later words intact and skips numeric identifiers. Try `haborly trading`. The typed text remains editable. **Search instead** disables automatic corrections until you edit or reset the query.
 
 ## Search Engine Architecture
 

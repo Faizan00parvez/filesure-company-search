@@ -8,6 +8,44 @@ import { getNearTwins, normalizeText, searchCompanies } from './search';
 const companies = loadCompanies();
 
 describe('Spelling recovery', () => {
+  it('keeps records visible while a misspelled name is still being typed', () => {
+    const expected = searchCompanies(companies, 'Aarohan').matches;
+    expect(expected).toHaveLength(19);
+    for (const query of ['aro', 'aroh', 'aroha', 'arohan', 'aroha', 'aroh', 'aro']) {
+      const result = searchCompanies(companies, query);
+      expect(result.correction).toBe('Aarohan');
+      expect(result.matches.map(m => m.company.company_number).sort())
+        .toEqual(expected.map(m => m.company.company_number).sort());
+    }
+    expect(searchCompanies(companies, 'aroha ag').matches)
+      .toEqual(searchCompanies(companies, 'Aarohan ag').matches);
+    expect(searchCompanies(companies, 'habou').correction).toBe('Harbourly');
+  });
+
+  it('starts typo recovery at three letters and prefers literal sector prefixes', () => {
+    expect(searchCompanies(companies, 'ar').correction).toBeUndefined();
+    expect(searchCompanies(companies, 'hab').correction).toBe('Harbourly');
+    const sector = searchCompanies(companies, 'agr');
+    expect(sector.correction).toBeUndefined();
+    expect(sector.matches.some(m => m.company.name.includes('Agro'))).toBe(true);
+  });
+
+  it.each([
+    ['tra', 'Trading', 'Tarangini'],
+    ['che', 'Chemicals', 'Chandika'],
+    ['ele', 'Electricals', 'Everline'],
+    ['pac', 'Packaging', 'Parvatiya'],
+    ['log', 'Logistics', 'Lotusfield'],
+    ['inf', 'Infra', 'Indrayani'],
+    ['agr', 'Agro', 'Aarohan'],
+  ])('keeps %s sector results and offers the similar company name', (query, sector, brand) => {
+    const result = searchCompanies(companies, query);
+    expect(result.correction).toBeUndefined();
+    expect(result.matches.some(m => m.company.name.includes(sector))).toBe(true);
+    expect(result.suggestions).toContain(brand);
+    expect(searchCompanies(companies, brand.slice(0, 3)).suggestions).toEqual([]);
+  });
+
   it('shows the entire Harbourly family, including 7 former names, without a second search', () => {
     const result = searchCompanies(companies, 'haborly');
     expect(result.correction).toBe('Harbourly');
@@ -34,7 +72,7 @@ describe('Spelling recovery', () => {
   });
 
   it('allows opting out without immediately applying the same correction', () => {
-    for (const query of ['haborly', 'aarohn']) {
+    for (const query of ['haborly', 'aarohn', 'aroha', 'aro']) {
       const result = searchCompanies(companies, query, undefined, 'relevance', true);
       expect(result.matches).toHaveLength(0);
       expect(result.correction).toBeUndefined();
